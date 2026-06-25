@@ -156,13 +156,14 @@ Class Float (F : Type) :=
   apply (fop : BinOp) : Rounding -> F -> F -> F :=
     match fop with | Add => add | Sub => sub | Mul => mul end;
 
-
   val_is_exact (fval : F) (rval : R) :=
     injR fval = rval;
+  nullary_op_is_exact (fop : F) (rop : R) :=
+    val_is_exact (fop) (rop);
   unary_op_is_exact (fop : F -> F) (rop : R -> R) :=
-     forall x : F, injR (fop x) = rop (injR x);
-  op_is_exact (fop : F -> F -> F) (rop : R -> R -> R) :=
-     forall x1 x2 : F, injR (fop x1 x2)  = rop (injR x1) (injR x2);
+     forall x : F, val_is_exact (fop x) (rop (injR x));
+  binary_op_is_exact (fop : F -> F -> F) (rop : R -> R -> R) :=
+     forall x1 x2 : F, val_is_exact (fop x1 x2) (rop (injR x1) (injR x2));
 
   val_is_rounded (fval : F) (rval : R) (rnd : Rounding) :=
     match rnd with
@@ -176,6 +177,20 @@ Class Float (F : Type) :=
     forall (x : F), val_is_rounded (fop rnd x) (rop (injR x)) rnd;
   binary_op_is_rounded (fop : Rounding -> F -> F -> F) (rop : R -> R -> R) (rnd : Rounding) :=
     forall (x1 x2 : F), val_is_rounded (fop rnd x1 x2) (rop (injR x1) (injR x2)) rnd;
+
+  val_is_nearest_rounded (fval : F) (rval : R) (rnd : Rounding) :=
+    match rnd with
+    | down => injR fval <= rval /\ forall w, injR w <= rval -> injR w <= injR fval
+    | near => forall w, Rdist (injR fval) rval <= Rdist (injR w) rval
+    | up   => injR fval >= rval /\ forall w, injR w >= rval -> injR w >= injR fval
+    end;
+
+  val_is_approximate_rounded (fval : F) (rval : R) (rnd : Rounding) :=
+    match rnd with
+    | down => injR fval <= rval
+    | near => True
+    | up   => injR fval >= rval
+    end;
 
 
   ninjr_spec : forall n : nat, injR (of_nat n) = INR n;
@@ -461,6 +476,7 @@ Proof.
            symmetry; now apply Nat.add_1_r.
 Qed.
 
+Axiom mul_pos : forall x1 x2, 0 <= F.injR x1 * F.injR x2 -> 0 <= F.injR (mul down x1 x2).
 
 
 Lemma val_near_up_abs_spec : forall x y, (forall rnd, nullary_op_is_rounded x y rnd) ->
