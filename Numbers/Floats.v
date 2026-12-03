@@ -226,11 +226,49 @@ Definition div2 {F} {Flt : Float F} (r : Rounding) (x:F) := div r x (of_nat 2).
 
 Definition div2_up {F} {Flt : Float F} := div2 up.
 
+Definition sqr {F} {Flt : Float F} (r : Rounding) (x : F) :=
+  F.mul r x x.
+
 Fixpoint sum {F} {Flt : Float F} (r : Rounding) (xs : list F) :=
   match xs with | nil => F.null | hd::tl => add r hd (sum r tl) end.
 
 Definition sum_snd_add {I} {F} {Flt : Float F} (r : Rounding) : list (I * F) -> F
   := fold_right (fun nf=> add r (snd nf)) F.null.
+
+
+
+Fixpoint pow_pos_positive {F} {Flt : Float F} (r : Rounding) (x:F) (n : positive) :=
+  match n with
+    | xI m => F.mul r x (sqr r (pow_pos_positive r x m))
+    | xO m => sqr r (pow_pos_positive r x m)
+    | xH => x
+  end.
+
+Definition pow_positive {F} {Flt : Float F} (r : Rounding) (x:F) (n : positive) :=
+  if F.leb F.null x
+    then
+      pow_pos_positive r x n
+    else
+        let o := opposite r in
+        match n with
+        | xI m => F.mul r x (sqr o (pow_pos_positive o x m))
+        | xO m => sqr r (pow_pos_positive r x m)
+        | xH => x
+      end.
+
+Definition powN {F} {Flt : Float F} (r : Rounding) (x:F) (n:N) :=
+  match n with
+  | N0 => F.unit
+  | Npos m => pow_positive r x m
+  end.
+
+Definition powZ {F} {Flt : Float F} (r : Rounding) (x:F) (n:Z) :=
+  match n with
+  | Z0 => F.unit
+  | Zpos m => pow_positive r x m
+  | Zneg m => pow_positive r (rec r x) m
+  end.
+
 
 Fixpoint pow_pos {F} {Flt : Float F} (r : Rounding) (x:F) (n:nat) :=
   match n with
