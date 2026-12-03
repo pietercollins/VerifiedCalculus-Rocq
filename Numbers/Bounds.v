@@ -208,6 +208,152 @@ Proof.
   intro x. replace 0 with (F.injR (F.of_nat 0%nat)) by (apply F.ninjr_spec); apply Fnot_leb_le.
 Qed.
 
+Lemma mul_pos_pos_correct :
+  forall (x1 x2 : Bounds F) (y1 y2 : R),
+    (F.leb F.null (lower x1) = true) -> (F.leb F.null (lower x2) = true) -> 
+      models x1 y1 -> models x2 y2 -> models (mul x1 x2) (y1*y2).
+Proof.
+  intros x1 x2 y1 y2 Hx1l Hx2l Hxy1 Hxy2.
+  destruct x1 as (l1 & u1), x2 as (l2 & u2).
+  simpl in Hx1l, Hx2l.
+  unfold models in Hxy1,Hxy2.
+  destruct Hxy1 as (H1l,H1u), Hxy2 as (H2l,H2u).
+  assert (0<=F.injR l1) as Hl1 by exact (Fgeb_0 _ (eq_sym Hx1l)).
+  assert (0<=y1) as Hy1 by exact (Rle_trans _ (F.injR l1) _ Hl1 H1l).
+  assert (0<=F.injR u1) as Hu1 by exact (Rle_trans _ y1 _ Hy1 H1u).
+  assert (0<=F.injR l2) as Hl2 by exact (Fgeb_0 _ (eq_sym Hx2l)).
+  assert (0<=y2) as Hy2 by exact (Rle_trans _ (F.injR l2) _ Hl2 H2l).
+  unfold models.
+  unfold mul.
+  rewrite -> Hx1l, -> Hx2l.
+  clear Hx1l Hx2l.
+  split.
+  -- apply Rle_trans with (r2 := (F.injR l1) * (F.injR l2)).
+     1: apply F.mul_down_spec.
+     apply Rle_trans with (r2 := (F.injR l1) * y2).
+     apply (Rmult_le_compat_l _ _ _ Hl1 H2l).
+     apply (Rmult_le_compat_r _ _ _ Hy2 H1l).
+  -- apply Rle_trans with (r2 := (F.injR u1) * (F.injR u2)).
+     2: apply F.mul_up_le_spec.
+     apply Rle_trans with (r2 := (F.injR u1) * y2).
+     apply (Rmult_le_compat_r _ _ _ Hy2 H1u).
+     apply (Rmult_le_compat_l _ _ _ Hu1 H2u).
+Qed.
+
+Lemma mul_pos_mixed_correct :
+  forall (x1 x2 : Bounds F) (y1 y2 : R),
+    (F.leb F.null (lower x1) = true) -> (F.leb F.null (lower x2) = false) -> (F.leb (upper x2) F.null = false) -> 
+      models x1 y1 -> models x2 y2 -> models (mul x1 x2) (y1*y2).
+Proof.
+  intros x1 x2 y1 y2 Hx1l Hx2l Hx2u Hxy1 Hxy2.
+  destruct x1 as (l1 & u1), x2 as (l2 & u2).
+  simpl in Hx1l, Hx2l, Hx2u.
+  unfold models in Hxy1,Hxy2.
+  destruct Hxy1 as (H1l,H1u), Hxy2 as (H2l,H2u).
+  assert (0<=F.injR l1) as Hl1 by exact (Fgeb_0 _ (eq_sym Hx1l)).
+  assert (0<=y1) as Hy1 by exact (Rle_trans _ (F.injR l1) _ Hl1 H1l).
+  assert (0<=F.injR u1) as Hu1 by exact (Rle_trans _ y1 _ Hy1 H1u).
+  assert (F.injR l2<=0) as Hl2 by exact (Fnot_geb_0 _ (eq_sym Hx2l)).
+  assert (0<=F.injR u2) as Hu2 by exact (Fnot_leb_0 _ (eq_sym Hx2u)).
+  unfold models.
+  unfold mul.
+  rewrite -> Hx1l, -> Hx2l, -> Hx2u.
+  clear Hx1l Hx2l Hx2u.
+  split.
+  -- apply Rle_trans with (r2 := (F.injR u1) * (F.injR l2)).
+     1: apply F.mul_down_spec.
+     apply Rle_trans with (r2 := y1 * (F.injR l2)).
+     apply (Rmult_le_opp_compat_r _ _ _ Hl2 H1u).
+     apply (Rmult_le_compat_l _ _ _ Hy1 H2l).
+  -- apply Rle_trans with (r2 := (F.injR u1) * (F.injR u2)).
+     2: apply F.mul_up_le_spec.
+     apply Rle_trans with (r2 := y1 * (F.injR u2)).
+     apply (Rmult_le_compat_l _ _ _ Hy1 H2u).
+     apply (Rmult_le_compat_r _ _ _ Hu2 H1u).
+Qed.
+
+Lemma mul_mixed_mixed_correct :
+  forall (x1 x2 : Bounds F) (y1 y2 : R),
+    (F.leb F.null (lower x1) = false) -> (F.leb (upper x1) F.null = false) -> 
+    (F.leb F.null (lower x2) = false) -> (F.leb (upper x2) F.null = false) -> 
+      models x1 y1 -> models x2 y2 -> models (mul x1 x2) (y1*y2).
+Proof.
+  intros x1 x2 y1 y2 Hx1l Hx1u Hx2l Hx2u Hxy1 Hxy2.
+  destruct x1 as (l1 & u1), x2 as (l2 & u2).
+  simpl in Hx1l, Hx1u, Hx2l, Hx2u.
+  unfold models in Hxy1,Hxy2.
+  destruct Hxy1 as (H1l,H1u), Hxy2 as (H2l,H2u).
+  assert (F.injR l1<=0) as Hl1 by exact (Fnot_geb_0 _ (eq_sym Hx1l)).
+  assert (0<=F.injR u1) as Hu1 by exact (Fnot_leb_0 _ (eq_sym Hx1u)).
+  assert (F.injR l2<=0) as Hl2 by exact (Fnot_geb_0 _ (eq_sym Hx2l)).
+  assert (0<=F.injR u2) as Hu2 by exact (Fnot_leb_0 _ (eq_sym Hx2u)).
+  unfold models.
+  unfold mul.
+  rewrite -> Hx1l, -> Hx1u, -> Hx2l, -> Hx2u.
+  clear Hx1l Hx1u Hx2l Hx2u.
+  assert (y1 <= 0 \/ 0 <= y1) as Hdisjy1. { apply Rle_or_le. }
+  split.
+  -- rewrite-> F.min_exact_spec.
+     apply Rle_trans with ( r2 := Rmin ((F.injR l1) * (F.injR u2)) ((F.injR u1) * (F.injR l2)) ).
+     assert (F.injR (F.mul down l1 u2) <= F.injR l1 * F.injR u2) as Hl1u2; [apply F.mul_down_spec|].
+     assert (F.injR (F.mul down u1 l2) <= F.injR u1 * F.injR l2) as Hu1l2; [apply F.mul_down_spec|].
+     apply Rle_min_compat; apply F.mul_down_spec; apply F.mul_down_spec.
+     assert (0<=y1 -> F.injR u1 * F.injR l2 <= y1 * y2) as H0ley1. {
+       intros Hy1;
+       apply Rle_trans with (r2 := y1 * F.injR l2).
+       apply (Rmult_le_opp_compat_r _ _ _ Hl2 H1u).
+       apply (Rmult_le_compat_l _ _ _ Hy1 H2l).
+     }
+     assert (y1<=0 -> F.injR l1 * F.injR u2 <= y1 * y2) as H0gey1. {
+       intros Hy1.
+       apply Rle_trans with (r2 := y1 * F.injR u2).
+       apply (Rmult_le_compat_r _ _ _ Hu2 H1l).
+       apply (Rmult_le_opp_compat_l _ _ _ Hy1 H2u).
+     }
+     remember ((F.injR l1)*(F.injR u2)) as wlu.
+     remember ((F.injR u1)*(F.injR l2)) as wul.
+     assert (0<=y1 -> Rmin wlu wul <= y1 * y2) as Hy1pos. {
+       intros Hy1.
+       apply Rle_trans with (r2 := wul).
+       apply Rmin_r.
+       apply H0ley1. exact Hy1.
+     }
+     assert (y1<=0 -> Rmin wlu wul <= y1 * y2) as Hy1neg. {
+       intros Hy1.
+       apply Rle_trans with (r2 := wlu).
+       apply Rmin_l.
+       apply H0gey1. exact Hy1.
+     }
+     apply (@or_ind (y1<=0) (0<=y1)). exact Hy1neg. exact Hy1pos. exact Hdisjy1.
+  -- rewrite-> F.max_exact_spec.
+     apply Rle_trans with ( r2 := Rmax ((F.injR l1) * (F.injR l2)) ((F.injR u1) * (F.injR u2)) ).
+     assert (F.injR l1 * F.injR l2 <= F.injR (F.mul up l1 l2)) as Hl1l2; [apply Rge_le; apply F.mul_up_spec|].
+     assert (F.injR u1 * F.injR u2 <= F.injR (F.mul up u1 u2)) as Hu1u2; [apply Rge_le; apply F.mul_up_spec|].
+     2: apply Rle_max_compat. 2: apply F.mul_up_le_spec. 2: apply F.mul_up_le_spec.
+     assert (0<=y1 -> y1 * y2 <= F.injR u1 * F.injR u2) as H0ley1. {
+       intros Hy1.
+       apply Rle_trans with (r2 := y1 * F.injR u2).
+       apply (Rmult_le_compat_l _ _ _ Hy1 H2u).
+       apply (Rmult_le_compat_r _ _ _ Hu2 H1u).
+     }
+     assert (y1<=0 -> y1 * y2 <= F.injR l1 * F.injR l2) as H0gey1. {
+       intros Hy1.
+       apply Rle_trans with (r2 := y1 * F.injR l2).
+       apply (Rmult_le_opp_compat_l _ _ _ Hy1 H2l).
+       apply (Rmult_le_opp_compat_r _ _ _ Hl2 H1l).
+     }
+     remember ((F.injR l1)*(F.injR l2)) as wll.
+     remember ((F.injR u1)*(F.injR u2)) as wuu.
+     assert (0<=y1 -> y1 * y2 <= Rmax wll wuu) as Hy1pos. {
+       intros Hy1. apply Rle_trans with (r2:=wuu). apply H0ley1. exact Hy1. apply Rmax_r.
+     }
+     assert (y1<=0 -> y1 * y2 <= Rmax wll wuu) as Hy1neg. {
+       intros Hy1. apply Rle_trans with (r2:=wll). apply H0gey1. exact Hy1. apply Rmax_l.
+     }
+     apply or_ind with (B:=0<=y1) (A:=y1<=0). exact Hy1neg. exact Hy1pos. exact Hdisjy1.
+Qed.
+
+
 Lemma mul_correct :
   forall (x1 x2 : Bounds F) (y1 y2 : R),
     models x1 y1 -> models x2 y2 -> models (mul x1 x2) (y1*y2).
