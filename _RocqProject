@@ -58,6 +58,8 @@ Numbers/FixedDyadicFloat.v
 Numbers/Bounds.v
 Numbers/Ball.v
 
+Algebra/Algebras.v
+
 Functions/PolynomialModels.v
 Functions/PolynomialModelSweep.v
 Functions/PolynomialModelAdd.v
