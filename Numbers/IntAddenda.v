@@ -179,7 +179,7 @@ Proof.
 Qed.
 
 
-Lemma Zgeb_ge_false : forall a b, ~ (a >= b) -> a>=?b = false.
+Lemma Zgeb_ge_false : forall a b, ~ (a >= b) -> (a >=? b) = false.
 Proof.
   intros a b H.
   remember (a>=?b) as c.

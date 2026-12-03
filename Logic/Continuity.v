@@ -637,6 +637,7 @@ Proof.
 Qed.
 
 Theorem wlpo_implies_exists_discontinuous_ninf : (WLPOBool N) -> {f : Ninf -> B | classically_discontinuous_ninf f}.
+Proof.
   intros Hwlpo.
   assert (forall u, { u = inf} + { u <> inf })  as Hu. {
     intro u.

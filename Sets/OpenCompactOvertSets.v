@@ -27,13 +27,13 @@ Require Sierpinskian.
 
 Module Sets.
 
-Notation N := nat.
-Notation Strue := Sierpinskian.true.
-Notation Sand := Sierpinskian.and.
-Notation Sor := Sierpinskian.or.
-Notation Sdisj := Sierpinskian.disj.
-Notation Sierpinskian := Sierpinskian.Sierpinskian.
-Notation S := Sierpinskian.
+Abbreviation N := nat.
+Abbreviation Strue := Sierpinskian.true.
+Abbreviation Sand := Sierpinskian.and.
+Abbreviation Sor := Sierpinskian.or.
+Abbreviation Sdisj := Sierpinskian.disj.
+Abbreviation Sierpinskian := Sierpinskian.Sierpinskian.
+Abbreviation S := Sierpinskian.
 Infix "==" := Sierpinskian.eqv (at level 70, no associativity).
 
 
@@ -134,8 +134,8 @@ Definition mkCompactSet {X : Set} (c : OpenSet X -> S)
 Definition subset {X} (C : CompactSet X) (U : OpenSet X) := (proj1_sig C) U.
 
 
-Notation Ounion := OpenSets.union.
-Notation Ointersection := OpenSets.intersection.
+Abbreviation Ounion := OpenSets.union.
+Abbreviation Ointersection := OpenSets.intersection.
 
 
 Definition union_op {X} (c1 c2 : OpenSet X -> S) : OpenSet X -> S :=
@@ -249,8 +249,8 @@ Definition mkOvertSet {X : Set} (v : OpenSet X -> S)
 Definition intersects {X} (V : OvertSet X) (U : OpenSet X) := (proj1_sig V) U.
 
 
-Notation Ounion := OpenSets.union.
-Notation Ointersection := OpenSets.intersection.
+Abbreviation Ounion := OpenSets.union.
+Abbreviation Ointersection := OpenSets.intersection.
 
 Definition union_op {X} (v1 v2 : OpenSet X -> S) : OpenSet X -> S :=
   fun U => Sor (v1 U) (v2 U).

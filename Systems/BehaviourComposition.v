@@ -36,10 +36,10 @@ From Stdlib Require Import Arith.PeanoNat.
 
 Require Export Causality.
 
-Notation Behaviour := Causality.Behaviour.
-Notation mixed_causal := Causality.mixed_causal.
-Notation mixed_causal' := Causality.mixed_causal'.
-Notation mixed_causal_equivalent :=  Causality.mixed_causal_equivalent.
+Abbreviation Behaviour := Causality.Behaviour.
+Abbreviation mixed_causal := Causality.mixed_causal.
+Abbreviation mixed_causal' := Causality.mixed_causal'.
+Abbreviation mixed_causal_equivalent :=  Causality.mixed_causal_equivalent.
 
 (* System theory using functions to represent infinite signals. *)
 

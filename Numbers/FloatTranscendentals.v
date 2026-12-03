@@ -44,11 +44,11 @@ Context `{F : Type} `{FltF : Float F}.
 
 Open Scope R_scope.
 
-Notation fact := Factorial.fact.
+Abbreviation fact := Factorial.fact.
 
-Notation Rexp := exp.
-Notation Rtaylor_exp := taylor_exp.
-Notation Rtaylor_exp_succ := taylor_exp_succ.
+Abbreviation Rexp := exp.
+Abbreviation Rtaylor_exp := taylor_exp.
+Abbreviation Rtaylor_exp_succ := taylor_exp_succ.
 
 Fixpoint taylor_exp rnd n x :=
   match n with

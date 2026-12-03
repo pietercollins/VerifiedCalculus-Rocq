@@ -41,8 +41,6 @@ Inductive Ball {F:Type} {FltF : Float F} :=
 
 Arguments Ball (F) {FltF}.
 
-Check ball.
-
 
 Section Ball_section.
 

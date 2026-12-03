@@ -9,10 +9,10 @@ Require Import Topologic.
 Module Kleeneans.
 *)
 
-Notation Boolean := bool.
+Abbreviation Boolean := bool.
 
-Notation B := Boolean.
-Notation succ := S.
+Abbreviation B := Boolean.
+Abbreviation succ := S.
 
 
 Inductive Basic : Set := 
@@ -23,9 +23,9 @@ Module Basic.
 Ltac destr_kleene :=
  intros; destruct_all Basic; destruct_all bool; simpl in *; trivial; try discriminate.
 
-Notation tru := (known true).
-Notation indt := (unknown).
-Notation fls := (known false).
+Abbreviation tru := (known true).
+Abbreviation indt := (unknown).
+Abbreviation fls := (known false).
 
 Definition definitely (tb : Basic) : B :=
   match tb with | known true => true | _ => false end.
@@ -245,22 +245,22 @@ Section PreKleeneSection.
 Context `{N : Set} `{Lattice_N : Lattice N}.
 Infix "<=" := le.
 
-Notation B := bool.
-Notation succ := S.
+Abbreviation B := bool.
+Abbreviation succ := S.
 
 Import Basic.
 
-Notation TB := Basic.
-Notation TBBasis := Basic.Basis.
+Abbreviation TB := Basic.
+Abbreviation TBBasis := Basic.Basis.
 
-Notation TBtru := Basic.tru.
-Notation TBindt := Basic.indt.
-Notation TBfls := Basic.fls.
-Notation TBnot := Basic.not.
-Notation TBimpl := Basic.impl.
-Notation TBand := Basic.and.
-Notation TBor := Basic.or.
-Notation TBiff := Basic.iff.
+Abbreviation TBtru := Basic.tru.
+Abbreviation TBindt := Basic.indt.
+Abbreviation TBfls := Basic.fls.
+Abbreviation TBnot := Basic.not.
+Abbreviation TBimpl := Basic.impl.
+Abbreviation TBand := Basic.and.
+Abbreviation TBor := Basic.or.
+Abbreviation TBiff := Basic.iff.
 
 
 Definition is_monotone := @BasicTopologic.is_monotone N Lattice_N Basic Basic.Basis.
@@ -312,7 +312,7 @@ Record PreKleenean := mkPreKleenean {
 }.
 
 
-Notation K := PreKleenean.
+Abbreviation K := PreKleenean.
 
 
 (* ?? Declare scope Kleenean_scope with key Kleenean *)
@@ -663,8 +663,8 @@ Proof.
     exact Ha.
 Qed.
 
-Notation Proper := CMorphisms.Proper.
-Notation respectful := CMorphisms.respectful.
+Abbreviation Proper := CMorphisms.Proper.
+Abbreviation respectful := CMorphisms.respectful.
 
 
 #[global]
@@ -697,7 +697,7 @@ End PreKleeneSection.
 
 
 Definition Kleenean := @PreKleenean nat nat_Lattice.
-Notation K := Kleenean.
+Abbreviation K := Kleenean.
 
 Instance KleeneanSetoid : Setoid Kleenean := { equiv := equiv }.
 

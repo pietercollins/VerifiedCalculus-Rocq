@@ -36,17 +36,17 @@ From Stdlib Require Import Arith.PeanoNat.
 Require Export Causality.
 Require Export BehaviourComposition.
 
-Notation causal := Causality.causal.
-Notation causal' := Causality.causal'.
-Notation strictly_causal := Causality.strictly_causal.
-Notation strictly_causal' := Causality.strictly_causal'.
-Notation strictly_causal_equivalent := Causality.strictly_causal_equivalent.
-Notation mixed_causal := Causality.mixed_causal.
-Notation extensional := Causality.extensional.
-Notation strictly_causal_behaviour_extensional := Causality.strictly_causal_behaviour_extensional.
-Notation mixed_causal_behaviour_extensional := Causality.mixed_causal_behaviour_extensional.
-Notation mixed_causal_equivalent_behaviours := Causality.mixed_causal_equivalent_behaviours.
-Notation is_composed_behaviour := BehaviourComposition.is_composed_behaviour.
+Abbreviation causal := Causality.causal.
+Abbreviation causal' := Causality.causal'.
+Abbreviation strictly_causal := Causality.strictly_causal.
+Abbreviation strictly_causal' := Causality.strictly_causal'.
+Abbreviation strictly_causal_equivalent := Causality.strictly_causal_equivalent.
+Abbreviation mixed_causal := Causality.mixed_causal.
+Abbreviation extensional := Causality.extensional.
+Abbreviation strictly_causal_behaviour_extensional := Causality.strictly_causal_behaviour_extensional.
+Abbreviation mixed_causal_behaviour_extensional := Causality.mixed_causal_behaviour_extensional.
+Abbreviation mixed_causal_equivalent_behaviours := Causality.mixed_causal_equivalent_behaviours.
+Abbreviation is_composed_behaviour := BehaviourComposition.is_composed_behaviour.
 
 (* Think of a better name than 'combine', maybe 'function_compose' *)
 Definition combine_behaviours_noinputs

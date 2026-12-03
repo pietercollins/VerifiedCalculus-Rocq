@@ -30,10 +30,10 @@ From Stdlib Require Import PeanoNat.
 Definition LPO := forall p : nat -> Prop, (forall n : nat, (p n) \/ (~ p n)) ->
   ( exists n : nat, p n ) \/ (forall n : nat, ~ p n).
 
-Notation B := bool.
-Notation N := nat.
+Abbreviation B := bool.
+Abbreviation N := nat.
 
-Notation succ := S.
+Abbreviation succ := S.
 
 
 Inductive Basic := | tru | indt.
@@ -76,7 +76,7 @@ Record Sierpinskian := mkSierpinskian {
 }.
 
 Declare Scope Sierpinskian_scope.
-Notation S := Sierpinskian.
+Abbreviation S := Sierpinskian.
 Close Scope  Sierpinskian_scope.
 
 Lemma all_ge : forall (p : N -> Prop) (i : N), 
@@ -474,6 +474,7 @@ Definition disj (ss : N -> S) : S :=
 
 Lemma disj_correct : forall ss : N -> S,
   eqv (disj ss) true <-> exists n, eqv (ss n) true.
+Proof.
   intros ss.
   split.
   - intro H. 

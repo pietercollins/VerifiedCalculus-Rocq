@@ -37,7 +37,7 @@ From Stdlib Require Import Lra.
 
 Open Scope R_scope.
 
-Notation Rpow := Rpow_def.pow.
+Abbreviation Rpow := Rpow_def.pow.
 
 Lemma Rpow_zero : forall x, Rpow x (0%nat) = 1.
 Proof. reflexivity. Qed.
@@ -381,7 +381,8 @@ Proof.
 Qed.
 
 Lemma Rdiv_Ropp_denomintor: forall x y, y <> R0 -> (x / - y = - (x / y))%R.
- intros x y Hy; field; trivial.
+Proof.
+  intros x y Hy; field; trivial.
 Qed.
 
 Lemma Rdiv_Rmult_numerator: forall (x y z:R), y<>R0 -> (z*(x/y)=(z*x)/y)%R.
@@ -408,12 +409,10 @@ Qed.
 
 Lemma Rminus_Rdiv_Rmult: forall x y z, ~(y=R0)->(z-x/y=(y*z-x)/y)%R.
 Proof.
-Proof.
  intros x y z Hy; field; auto.
 Qed.
 
 Lemma Rplus_Rdiv_Rmult: forall x y z, ~(y=R0)->(z+x/y=(y*z+x)/y)%R.
-Proof.
 Proof.
  intros x y z Hy; field; auto.
 Qed.
@@ -421,7 +420,7 @@ Qed.
 Lemma Rminus_Rdiv:forall x y z t, z<>R0 -> t<>R0 -> (x/z - y/t = (x*t-y*z)/(z*t))%R.
 Proof.
  intros x y z t Hz Ht; field; split; trivial.
-Defined.
+Qed.
 
 Lemma Rplus_Rdiv:forall x y z t, z<>R0 -> t<>R0 -> (x/z + y/t = (x*t+y*z)/(z*t))%R.
 Proof.

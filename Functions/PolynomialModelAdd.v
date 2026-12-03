@@ -115,7 +115,7 @@ Proof.
           destruct (lt_eq_lt_dec (fst a2) (fst b1)) as [[Hlt' | Heq'] | Hlt']; intros hyp.
             apply (is_sorted_fst_cons (fst a1,snd a1)
                         ((fst a2, snd a2) :: Padd_approx p' (b1 :: q))
-                        (fst a2, snd a2) ); simpl; trivial...
+                        (fst a2, snd a2) ); simpl; trivial.
             apply (is_sorted_fst_cons (fst a1,snd a1)
                             ((fst a2, F.add_near (snd a2) (snd b1)):: Padd_approx p' q)
                             (fst a2, F.add_near (snd a2) (snd b1))); simpl; trivial.
@@ -143,7 +143,7 @@ Proof.
           destruct (lt_eq_lt_dec (fst a2) (fst b2)) as [[Hlt' | Heq'] | Hlt']; intros hyp.
             apply (is_sorted_fst_cons (fst a1,F.add_near (snd a1) (snd b1))
                         ((fst a2, snd a2) :: Padd_approx p' (b2 :: q'))
-                        (fst a2, snd a2) ); simpl; trivial...
+                        (fst a2, snd a2) ); simpl; trivial.
             apply (is_sorted_fst_cons (fst a1,F.add_near (snd a1) (snd b1))
                             ((fst a2, F.add_near (snd a2) (snd b2)):: Padd_approx p' q')
                             (fst a2, F.add_near (snd a2) (snd b2))); simpl; trivial.
@@ -162,7 +162,7 @@ Proof.
           destruct (lt_eq_lt_dec (fst a1) (fst b2)) as [[Hlt' | Heq'] | Hlt']; intros hyp.
             apply (is_sorted_fst_cons (fst b1,snd b1)
                         ((fst a1, snd a1) :: Padd_approx p (b2 :: q'))
-                        (fst a1, snd a1) ); simpl; trivial...
+                        (fst a1, snd a1) ); simpl; trivial.
             apply (is_sorted_fst_cons (fst b1,snd b1)
                             ((fst a1, F.add_near (snd a1) (snd b2)):: Padd_approx p q')
                             (fst a1, F.add_near (snd a1) (snd b2))); simpl; trivial.

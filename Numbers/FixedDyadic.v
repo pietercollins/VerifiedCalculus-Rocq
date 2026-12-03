@@ -137,7 +137,7 @@ Proof.
 Qed.
 
 
-Lemma Zgeb_ge_false : forall a b, ~ (a >= b) -> a>=?b = false.
+Lemma Zgeb_ge_false : forall a b, ~ (a >= b) -> (a >=? b) = false.
 Proof.
   intros a b H.
   remember (a>=?b) as c.
@@ -296,7 +296,7 @@ Proof.
   intros a b H0ltb.
   unfold Zdiv_rnd.
   assert (b<>0) as Hbne0. { apply not_eq_sym. apply Z.lt_neq. exact H0ltb. }
-  assert (b>=?0 = true) as Ht. { apply Z.geb_ge. apply Z.le_ge. apply Z.lt_le_incl. exact H0ltb. }
+  assert ((b>=?0) = true) as Ht. { apply Z.geb_ge. apply Z.le_ge. apply Z.lt_le_incl. exact H0ltb. }
   rewrite -> Ht.
   rewrite -> (Z.add_le_mono_r a _ (b-1)).
   replace (a+(b-1)) with (a+b-1) by ring.

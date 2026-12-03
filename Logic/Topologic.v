@@ -179,7 +179,7 @@ End RestrictedNat.
 (* Computable Topological Spaces *)
 Module BasicTopologic.
 
-Notation succ := S.
+Abbreviation succ := S.
 
 
 Class Basis (BS : Set) := {

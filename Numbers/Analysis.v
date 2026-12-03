@@ -577,6 +577,7 @@ Theorem exp_ge_taylor_odd_neg : forall n x, x <= 0 -> taylor_exp (2*n+1) x <= ex
 Proof. now apply exp_le_ge_taylor_even_odd_neg. Qed.
 
 Theorem exp_ge_taylor_odd : forall n x, taylor_exp (2*n+1) x <= exp x.
+Proof.
   intros n x. destruct (Rle_or_le 0 x).
    - now apply exp_ge_taylor_pos.
    - now apply exp_ge_taylor_odd_neg.

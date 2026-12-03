@@ -36,10 +36,10 @@ From Stdlib Require Import Logic.ProofIrrelevance.
 From Stdlib Require Import Bool.
 From Stdlib Require Import PeanoNat.
 
-Notation zero := PeanoNat.Nat.zero.
-Notation succ := PeanoNat.Nat.succ.
-Notation B := bool.
-Notation N := nat.
+Abbreviation zero := PeanoNat.Nat.zero.
+Abbreviation succ := PeanoNat.Nat.succ.
+Abbreviation B := bool.
+Abbreviation N := nat.
 
 Definition sequential_extensionality : Prop := 
   forall s1 s2 : N -> B, (forall n, s1 n = s2 n) -> s1 = s2.
@@ -138,7 +138,7 @@ Record ExtendedNat := mkExtendedNat {
   proper : next_after seq
 }.
 
-Notation Ninf := ExtendedNat.
+Abbreviation Ninf := ExtendedNat.
 
 Lemma Ninf_eq : forall n1 n2 : ExtendedNat, n1 = n2 <-> seq n1 = seq n2.
 Proof. 
@@ -218,8 +218,8 @@ Definition Ninf_infinite : ExtendedNat :=
   mkExtendedNat _ next_after_all_true.
 
 Coercion Ninf_finite : N >-> ExtendedNat.
-Notation fin := Ninf_finite.
-Notation inf := Ninf_infinite.
+Abbreviation fin := Ninf_finite.
+Abbreviation inf := Ninf_infinite.
 
 Lemma Ninf_finite_lt : forall n k, k < n -> Ninf_finite n k = true.
 Proof. intros n k Hkltn. unfold Ninf_finite. now apply Nat.ltb_lt. Qed.
@@ -580,8 +580,8 @@ Qed.
 
 Declare Scope Ninf_scope.
 
-Notation max := Ninf_max.
-Notation le := Ninf_le.
+Abbreviation max := Ninf_max.
+Abbreviation le := Ninf_le.
 Infix "<=" := Ninf_le.
 
 

@@ -38,8 +38,6 @@ Inductive Bounds {F:Type} {FltF : Float F} :=
 
 Arguments Bounds (F) {FltF}.
 
-Check bounds.
-
 
 Section Bounds_section.
 
@@ -850,11 +848,11 @@ Qed.
 
 
 
-Notation fact := Factorial.fact.
+Abbreviation fact := Factorial.fact.
 
-Notation Rexp := exp.
-Notation Rtaylor_exp := taylor_exp.
-Notation Rtaylor_exp_succ := taylor_exp_succ.
+Abbreviation Rexp := exp.
+Abbreviation Rtaylor_exp := taylor_exp.
+Abbreviation Rtaylor_exp_succ := taylor_exp_succ.
 
 
 
