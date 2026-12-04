@@ -673,6 +673,18 @@ Proof. intros x1 x2 r1 r2 Hp1 Hp2 Hx1 Hx2.
   now apply Rmult_le_compat.
 Qed.
 
+
+Lemma div_step : forall x1 x2 y1 y2,
+  0 <= x1 -> 0 < y2 -> x1 <= y1 -> y2 <= x2
+    -> x1 / x2 <= y1 / y2.
+Proof. intros x1 x2 y1 y2 Hp1 Hp2 H1 H2.
+  rewrite -> Rdiv_def. apply Rmult_le_compat.
+  - exact Hp1.
+  - apply Rlt_le. apply Rinv_pos. now apply (Rlt_le_trans _ y2 _).
+  - exact H1.
+  - now apply Rinv_le_contravar.
+Qed.
+
 Lemma div_down_step : forall x1 x2 r1 r2,
   0 <= F.injR x1 -> 0 < r2 -> F.injR x1 <= r1 -> r2 <= F.injR x2
     -> F.injR (F.div down x1 x2) <= r1 / r2.
@@ -680,13 +692,7 @@ Proof. intros x1 x2 r1 r2 Hp1 Hp2 Hx1 Hx2.
   transitivity ((F.injR x1) / (F.injR x2)).
   - apply div_down_spec.
     apply Rgt_not_eq. apply Rlt_gt. apply (Rlt_le_trans _ r2). exact Hp2. exact Hx2.
-  - rewrite -> Rdiv_def. apply Rmult_le_compat.
-    -- exact Hp1.
-    -- apply Rlt_le; apply Rinv_pos. apply (Rlt_le_trans _ r2).
-       exact Hp2. exact Hx2.
-    -- exact Hx1.
-    -- apply Rinv_le_contravar.
-       exact Hp2. exact Hx2.
+  - now apply div_step.
 Qed.
 
 Lemma div_up_step : forall x1 x2 r1 r2,
@@ -694,13 +700,7 @@ Lemma div_up_step : forall x1 x2 r1 r2,
     -> r1 / r2 <= F.injR (F.div up x1 x2).
 Proof. intros x1 x2 r1 r2 Hp1 Hp2 Hx1 Hx2.
   transitivity ((F.injR x1) / (F.injR x2)).
-  - rewrite -> Rdiv_def. apply Rmult_le_compat.
-    -- exact Hp1.
-    -- apply Rlt_le; apply Rinv_pos. apply (Rlt_le_trans _ (F.injR x2)).
-       exact Hp2. exact Hx2.
-    -- exact Hx1.
-    -- apply Rinv_le_contravar.
-       exact Hp2. exact Hx2.
+  - now apply div_step.
   - apply div_up_le_spec.
     apply Rgt_not_eq. apply Rlt_gt. exact Hp2.
 Qed.
