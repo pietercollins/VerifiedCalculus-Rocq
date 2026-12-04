@@ -45,6 +45,7 @@ Logic/Continuity.v
 
 Numbers/IntAddenda.v
 Numbers/RealAddenda.v
+Numbers/CRealAddenda.v
 Numbers/Dyadic.v
 Numbers/Analysis.v
 Numbers/Calculus.v
