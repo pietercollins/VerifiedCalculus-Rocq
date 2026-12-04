@@ -60,6 +60,7 @@ Numbers/Ball.v
 Algebra/Algebras.v
 Algebra/Symbolic.v
 
+Functions/FunctionAlgebras.v
 Functions/PolynomialBases.v
 Functions/PolynomialModel.v
 Functions/PolynomialModelEvaluate.v
