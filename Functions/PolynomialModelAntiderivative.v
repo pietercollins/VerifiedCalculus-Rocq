@@ -100,7 +100,7 @@ Section Polynomial_Model_Antiderivative.
 
 Context `{F : Type} `{FltF : Float F}.
 
-Fixpoint Pantiderivative (p : Polynomial F) : Polynomial F :=
+Fixpoint Pantiderivative (p : Polynomial I F) : Polynomial I F :=
   match p with
   | nil => nil
   | (a,c) :: p' => ( S a , F.div near c (F.of_nat (S a)) ) :: Pantiderivative p'
@@ -196,27 +196,27 @@ Proof.
 Qed.
 
 
-Definition Pantiderivative_error : Polynomial F -> F :=
+Definition Pantiderivative_error : Polynomial I F -> F :=
   fold_right ( fun nf=> F.add_up (div_err_up (snd nf) (F.of_nat (S (fst nf)))) ) F.null.
 
-Lemma Pantiderivative_error_cons  : forall a c (p : Polynomial F), 
+Lemma Pantiderivative_error_cons  : forall a c (p : Polynomial I F), 
   Pantiderivative_error ((a,c)::p) = F.add_up (div_err_up c (F.of_nat (S a))) (Pantiderivative_error p).
 Proof. reflexivity. Qed.
 
 
-Fixpoint PinjR (p : Polynomial F) : RPolynomial :=
+Fixpoint PinjR (p : Polynomial I F) : RPolynomial :=
   match p with
   | nil => nil
   | a::p => (fst a, F.injR (snd a)) :: (PinjR p)
   end.
 
-Lemma PinjR_cons: forall a (p : Polynomial F), PinjR (a::p) =  (fst a, F.injR (snd a)) :: (PinjR p).
+Lemma PinjR_cons: forall a (p : Polynomial I F), PinjR (a::p) =  (fst a, F.injR (snd a)) :: (PinjR p).
 Proof. reflexivity. Qed.
-Lemma PinjR_cons_pair : forall a c (p : Polynomial F), PinjR ((a,c)::p) =  (a, F.injR c) :: (PinjR p).
+Lemma PinjR_cons_pair : forall a c (p : Polynomial I F), PinjR ((a,c)::p) =  (a, F.injR c) :: (PinjR p).
 Proof. reflexivity. Qed.
 
 
-Lemma Pantiderivative_error_correct : forall (p : Polynomial F) (x : R), -1 <= x <= 1 ->
+Lemma Pantiderivative_error_correct : forall (p : Polynomial I F) (x : R), -1 <= x <= 1 ->
   Rdist (Pax_eval (Pantiderivative p) x) (RPeval (RPantiderivative (PinjR p)) x) <= F.injR (Pantiderivative_error p).
 Proof.
   intros p x Hx. induction p.
@@ -249,7 +249,7 @@ Qed.
 Definition PMantiderivative_error t : F :=
   F.add_up (t.(error)) (Pantiderivative_error t.(polynomial)).
 
-Definition PMantiderivative (t:PolynomialModel F) : PolynomialModel F :=
+Definition PMantiderivative (t:PolynomialModel I F) : PolynomialModel I F :=
   {| polynomial := Pantiderivative t.(polynomial);
      error := PMantiderivative_error t |}.
 
@@ -306,7 +306,7 @@ Proof.
     exact H.
 Qed.
 
-Theorem PMantiderivative_correct : forall (t:PolynomialModel F) (f df : R->R),
+Theorem PMantiderivative_correct : forall (t:PolynomialModel I F) (f df : R->R),
   f 0 = 0 -> (forall x, derivable_pt_lim f x (df x)) -> 
     PMmodels t df -> PMmodels (PMantiderivative t) (f).
 Proof.
