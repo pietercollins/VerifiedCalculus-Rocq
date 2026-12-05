@@ -75,7 +75,7 @@ Proof.
 Qed.
 
 
-Definition PMneg (t : PolynomialModel F) : PolynomialModel F :=
+Definition PMneg (t : PolynomialModel I F) : PolynomialModel I F :=
   {| polynomial := Pnegate t.(polynomial);
      error := t.(error) |}.
 
