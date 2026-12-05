@@ -24,54 +24,241 @@
  *)
 
 
+
+From Stdlib Require Import Ensembles.
+From Stdlib Require Import Sets.Relations_1.
+From Stdlib Require Import NArith.
+
+Require Export Words.
 Require Export PolynomialModels.
 
 From Stdlib Require Import Lra.
 
+
+
+Definition Vec (n : nat) (T : Type) := (Ordinal n) -> T.
+
+Local Lemma Neqb_good : forall (a1 a2 b1 b2 : N), (a1 =? a2)%N = (b1 =? b2)%N <-> (a1=a2 <-> b1=b2).
+Proof.
+  intros a1 a2 b1 b2.
+  remember ((a1 =? a2)%N) as pa. 
+  apply eq_sym in Heqpa.
+  remember ((b1 =? b2)%N) as pb. 
+  apply eq_sym in Heqpb.
+  destruct pa; destruct pb.
+  - rewrite -> N.eqb_eq in *. tauto.
+  - rewrite -> N.eqb_eq, -> N.eqb_neq in *.
+    split. intro Hf; discriminate Hf. tauto.
+  - rewrite -> N.eqb_eq, -> N.eqb_neq in *.
+    split. intro Hf; discriminate Hf. tauto.
+  - rewrite -> N.eqb_neq in *. tauto.
+Qed.
+
+
+(* FIXME: Use fast powN *)
+Definition powN : R -> N -> R := fun x n => pow x (N.to_nat n).
+
+
+Module Index.
+
+Abbreviation add := N.add.
+
+Lemma add_lt_mono_l : forall (a1 b2 c2 : N),
+  N.lt b2 c2 -> N.lt (add a1 b2) (add a1 c2).
+Proof.
+  intros a b c Hbc.
+  exact (proj1 (N.add_lt_mono_l _ _ _) Hbc).
+Qed.
+
+Infix "<" := lt.
+Infix "+" := add.
+
+Definition uniomial (n : N) : R -> R := 
+  fun x => powN x n.
+
+Lemma uninomial_basis_add : forall (a b : N) (x : R),
+  uniomial (add a b) x = uniomial a x * uniomial b x.
+Proof.
+  intros a b x.
+  unfold uniomial.
+  unfold powN. rewrite <- pow_add, <- N2Nat.inj_add. f_equal.
+Qed.
+
+End Index.
+
+
+Module MultiIndex.
+
+Declare Scope MultiIndex_scope.
+Delimit Scope MultiIndex_scope with MI.
+Open Scope MultiIndex_scope.
+
+Definition MultiIndex (n : nat) := Vec n N.
+
+Definition add {n : nat} (a1 a2 : MultiIndex n) : MultiIndex n :=
+  fun k => (a1 k + a2 k)%N.
+
+Lemma add_comm_eqv {n : nat} : forall (a1 a2 : MultiIndex n) (k : Ordinal n), (add a1 a2) k = (add a2 a1 k).
+Proof. intros a1 a2 k. apply N.add_comm. Qed.
+
+Definition shft {n : nat} {T : Type} (w : Wrd (S n) T) : Wrd n T :=
+  fun k => w (ord_succ k).
+
+Lemma add_shift {n : nat} : forall (a1 a2 : MultiIndex (S n)) (k : Ordinal n),
+  (add (shft a1) (shft a2)) k = shft (add a1 a2) k.
+Proof. trivial. Qed.
+
+Fixpoint lexicographic_less {n : nat} : Wrd n N -> Wrd n N -> Prop :=
+  match n with
+  | O => fun _ _ => False
+  | S n =>
+      let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
+        fun a1 a2 => if (N.eqb (a1 i0) (a2 i0)) then @lexicographic_less n (shft a1) (shft a2) else (a1 i0 < a2 i0)%N
+  end.
+
+Lemma lexicographic_less_succ {n : nat} : forall (a1 a2 : Wrd (S n) N),
+  lexicographic_less a1 a2 = 
+    let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
+      if (N.eqb (a1 i0) (a2 i0)) then lexicographic_less (shft a1) (shft a2) else (a1 i0 < a2 i0)%N.
+Proof. trivial. Qed.
+
+
+Lemma add_lexicographic_less_mono_l : forall {n : nat} (a1 b2 c2 : MultiIndex n),
+  lexicographic_less b2 c2 -> lexicographic_less (add a1 b2) (add a1 c2).
+Proof.
+  intro n.
+  induction n.
+  - simpl. tauto.
+  - intros a b c Hbc.
+    rewrite -> lexicographic_less_succ.
+    intro i0.
+    assert ((add a b i0 =? add a c i0)%N = (b i0 =? c i0)%N) as H0. {
+      apply Neqb_good.
+      split. now apply Nplus_reg_l. intro H; unfold add; simpl; f_equal; exact H.
+    }
+    rewrite -> H0.
+    rewrite -> lexicographic_less_succ in Hbc.
+    remember (b i0 =? c i0)%N as p. apply eq_sym in Heqp. 
+    destruct p.
+    -- (* Case b0 = c0 *) 
+       simpl in Hbc, Heqp. unfold i0 in Heqp. rewrite -> Heqp in Hbc.
+       apply IHn. exact Hbc.
+    -- (* Case b0 <> c0 *) 
+       simpl in Hbc, Heqp. unfold i0 in Heqp. rewrite -> Heqp in Hbc.
+       exact (proj1 (N.add_lt_mono_l _ _ _) Hbc).
+Qed.
+
+Infix "<" := lexicographic_less.
+Infix "+" := add.
+
+
+Fixpoint multinomial {n : nat} : (MultiIndex n) -> (Vec n R) -> R := 
+  match n with
+  | O => fun _ _ => 1
+  | S n =>
+      let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
+      fun a x => (powN (x i0) (a i0)) * @multinomial n (shft a) (shft x)
+  end.
+
+Lemma multinomial_succ {n : nat} (a : MultiIndex (S n)) (x : Vec (S n) R) : 
+  multinomial a x = 
+    let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
+      powN (x i0) (a i0) * multinomial (shft a) (shft x).
+Proof. trivial. Qed.
+
+Lemma multinomial_basis_add {n : nat} : forall (a b : MultiIndex n) (x : Vec n R),
+  multinomial (add a b) x = multinomial a x * multinomial b x.
+Proof.
+  induction n.
+  - intros a b x. now rewrite -> Rmult_1_r.
+  - intros a b x.
+    repeat (rewrite -> multinomial_succ).
+    set (i0 := ord 0 (Nat.lt_0_succ n)); simpl.
+    replace (multinomial (shft (a+b)) (shft x)) with (multinomial (shft a + shft b) (shft x)) by f_equal.
+    rewrite -> IHn.
+    replace (powN (x i0) (add a b i0)) with (powN (x i0) (a i0) * powN (x i0) (b i0)).
+    -- ring.
+    -- unfold powN. rewrite <- pow_add, <- N2Nat.inj_add. f_equal.
+Qed.
+
+Lemma multinomial_unit {n : nat} : forall (a : MultiIndex n) x, 
+  (forall k, Rabs (x k) <= 1) -> (Rabs (multinomial a x) <= 1).
+Proof.
+  induction n.
+  - intros a x Hx. unfold multinomial. rewrite -> Rabs_R1. exact (Rle_refl 1).
+  - intros a x Hx. rewrite -> multinomial_succ.
+    rewrite -> Rabs_mult.
+    replace 1 with (1*1)%R by (now apply Rmult_1_l).
+    apply Rmult_le_compat.
+    -- now apply Rabs_pos.
+    -- now apply Rabs_pos.
+    -- unfold powN. apply Rabs_pow_le_1. now apply Hx.
+    -- apply IHn. unfold shft. intro k. exact (Hx (ord_succ k)).
+Qed.
+
+Close Scope MultiIndex_scope.
+
+End MultiIndex.
+
+
 Section Polynomial_Model_Monomial_Scale.
+
+Import MultiIndex.
+
+Context `{I : Type} `{ltI : Relation I} `{addI : I -> I -> I}.
+Axiom Iadd_lt_mono_l : forall (a1 b2 c2 :  I), ltI (addI a1 b2) (addI a1 c2) <-> ltI b2 c2.
 
 Context `{F : Type} `{FltF : Float F}.
 
+Context `{X : Type} `{phi : I -> X -> R} `{D : Ensemble X}.
+Axiom Iunit_basis : forall (i :  I) (x : X), (x ∈ D) -> Rabs (phi i x) <= 1.
 
-Open Scope nat_scope.
+Axiom Ibasis_add : forall a1 a2 x, phi (addI a1 a2) x = (phi a1 x) * (phi a2 x).
 
-(* Multiply p by x^n *)
-Fixpoint Pmonomial_scale (n : nat) (p : list (nat*F)) : list (nat*F) :=
+Infix "+" := addI.
+
+
+
+(* Add a to each index of p *)
+Fixpoint Pmonomial_scale (a : I) (p : list (I*F)) : list (I*F) :=
     match p with
     | nil => nil
-    | fn :: p' => ( n+(fst fn) , snd fn) :: Pmonomial_scale n p'
+    | t0 :: p1 => ( a + fst t0 , snd t0) :: Pmonomial_scale a p1
     end.
 
-Lemma Pmonomial_scale_eq_nil : forall n, Pmonomial_scale n nil = nil.
+Lemma Pmonomial_scale_nil : forall n, Pmonomial_scale n nil = nil.
 Proof.
  intros; trivial.
 Qed.
 
-Lemma Pmonomial_scale_eq_cons : forall n fn p, Pmonomial_scale n (fn :: p) = (n+(fst fn) , snd fn) :: Pmonomial_scale n p.
+Lemma Pmonomial_scale_cons : forall a t0 p1, 
+  Pmonomial_scale a (t0 :: p1) = ( a + fst t0 , snd t0) :: Pmonomial_scale a p1.
 Proof.
  intros; trivial.
 Qed.
 
-Lemma Pmonomial_scale_sorted : forall n p, is_sorted_fst p -> is_sorted_fst (Pmonomial_scale n p).
+Lemma Pmonomial_scale_sorted : forall a p, 
+  is_sorted_fst ltI p -> is_sorted_fst ltI (Pmonomial_scale a p).
 Proof.
- intros n;
- induction p as [|a0 [|a1 p]].
+ intros a;
+ induction p as [|t0 [|t1 p2]].
   (* nil *)
   intros H; trivial.
   (* a :: nil *)
   intros H_a; constructor 2.
   (* a :: p *)
   intros H_aap.
-  assert (H_ap:is_sorted_fst (a1 :: p)); [apply is_sorted_fst_cons_inv with (fst a0,snd a0); rewrite <- (surjective_pairing); exact H_aap|].
-  rewrite Pmonomial_scale_eq_cons.
-  apply (is_sorted_fst_cons (n+(fst a0),snd a0) (Pmonomial_scale n (a1 :: p))
-                         (n+(fst a1),snd a1) ); trivial.
-   2: inversion H_aap; injection H1; intros; subst a1; trivial; apply IHp; assumption.
-   apply Nat.add_lt_mono_l; exact (is_sorted_fst_cons_lt _ _ _ H_aap).
+  assert (H_ap:is_sorted_fst ltI (t1 :: p2)); [apply is_sorted_fst_cons_inv with (fst t0,snd t0); rewrite <- (surjective_pairing); exact H_aap|].
+  rewrite Pmonomial_scale_cons.
+  apply (is_sorted_fst_cons (a+(fst t0),snd t0) (Pmonomial_scale a (t1 :: p2))
+                         (a+(fst t1),snd t1) ); trivial.
+   2: inversion H_aap; injection H1; intros; subst t1; trivial; apply IHp; assumption.
+   simpl.
+   apply Iadd_lt_mono_l. exact (is_sorted_fst_cons_lt _ _ _ H_aap).
 Qed.
 
-Definition PMmonomial_scale (n : nat) (t : PolynomialModel F) : PolynomialModel F :=
- {| polynomial := Pmonomial_scale n t.(polynomial)
+Definition PMmonomial_scale (a : I) (t : @PolynomialModel I X phi F FltF) : @PolynomialModel I X phi F FltF :=
+ {| polynomial := Pmonomial_scale a t.(polynomial)
   ; error := t.(error) |}.
 
 Close Scope nat_scope.
@@ -79,46 +266,46 @@ Close Scope nat_scope.
 
 Open Scope R_scope.
 
-Lemma Pmonomial_scale_ax_eval : forall (n : nat) (p : list (nat * F)) (x : R),
-               Pax_eval (Pmonomial_scale n p) x = x ^ n * Pax_eval p x.
+
+
+Lemma Pmonomial_scale_ax_eval : forall (b : I) (p : list (I * F)) (x : X),
+               @Pax_eval I F FltF X phi (Pmonomial_scale b p) x = phi b x *  @Pax_eval I F FltF X phi p x.
 Proof.
- induction p; intros x; simpl.
-  auto.
-  ring.
-  destruct a as [m y];
-  rewrite Rmult_plus_distr_l; rewrite (IHp x); rewrite pow_add; auto.
-  ring.
+  intros b p x.
+  induction p as [|(a0,c0) p1].
+  - simpl. ring.
+  - rewrite -> Pmonomial_scale_cons.
+    rewrite -> Pax_eval_cons.
+    rewrite -> Pax_eval_cons.
+    rewrite -> IHp1; clear IHp1.
+    simpl.
+    remember (Pax_eval p1 x) as p1x; clear Heqp1x.
+    rewrite -> Ibasis_add.
+    ring.
 Qed.
 
-Theorem PMmonomial_scale_correct : forall n t f, PMmodels t f ->
-     PMmodels (PMmonomial_scale n t) (fun x => (pow x n)* f(x)).
+
+Theorem PMmonomial_scale_correct : forall a t f, PMmodels D t f ->
+     PMmodels D (PMmonomial_scale a t) (fun x => (phi a x)* f(x)).
 Proof.
-  intros n t f H x hyp_x.
+  intros a t f H x Hx.
   assert (H_err_nonneg:=PMerror_nonneg t f H).
-  specialize (H x hyp_x).
-  stepl (Rabs ((pow x n)*((Pax_eval t.(polynomial) x)-(f x)))).
-    apply Rle_trans with (Rabs ((pow x n) * F.injR (error t))).
-      do 2 rewrite Rabs_mult; apply Rmult_le_compat_l;
-      [ apply Rabs_pos
-      | apply Rle_trans with (F.injR (error t)); trivial; apply Rle_abs].
-
-      rewrite Rabs_mult.
-      rewrite (Rabs_pos_eq (F.injR (error t)) H_err_nonneg).
-      stepr (1* (F.injR (error t))) by (simpl; ring).
-      apply Rmult_le_compat_r; trivial.
-      destruct hyp_x as [H1 H2].
-
-      apply Rabs_Rle_1.
-      split.
-        apply pow_Rle_l_1; trivial.
-        apply pow_Rle_r_1; trivial.
-        lra.
-  destruct t as [p e].
-  simpl in *.
+  specialize (H x Hx).
+  stepl (Rabs ((phi a x)*((Pax_eval t.(polynomial) x)-(f x)))).
+  - apply Rle_trans with (Rabs ((phi a x) * F.injR (error t))).
+    --  do 2 rewrite Rabs_mult; apply Rmult_le_compat_l;
+        [ apply Rabs_pos
+          | apply Rle_trans with (F.injR (error t)); trivial; apply Rle_abs].
+    -- rewrite Rabs_mult.
+       rewrite (Rabs_pos_eq (F.injR (error t)) H_err_nonneg).
+       stepr (1* (F.injR (error t))) by (simpl; ring).
+       apply Rmult_le_compat_r; trivial.
+       exact (Iunit_basis _ _ Hx).
+  - destruct t as [p e]. simpl in *.
   set (p_x:= Pax_eval p x) in *.
-  set (x_n_p_x:= Pax_eval (Pmonomial_scale n p) x).
+  set (x_a_p_x:= Pax_eval (Pmonomial_scale a p) x).
   f_equal.
-  assert(H_ev:x_n_p_x= (pow x n)*p_x); [subst x_n_p_x; subst p_x; simpl in *; apply Pmonomial_scale_ax_eval|].
+  assert(H_ev:x_a_p_x= (phi a x)*p_x); [subst x_a_p_x; subst p_x; simpl in *; apply Pmonomial_scale_ax_eval|].
   rewrite H_ev; ring.
 Qed.
 

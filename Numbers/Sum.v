@@ -23,6 +23,8 @@
  *)
 
 
+From Stdlib Require Import Ensembles.
+
 From Stdlib Require Import Rbase.
 From Stdlib Require Import Rdefinitions.
 From Stdlib Require Import Rbasic_fun.
@@ -139,14 +141,14 @@ Fixpoint Rgeometric n x :=
   end
 .
 
-Fixpoint Fgeometric n (f : R -> R) : (R -> R) :=
+Fixpoint Fgeometric {X : Type} n (f : X -> R) : (X -> R) :=
   match n with
   | O => fun x => 1%R
   | S m => fun x => Rplus 1%R (Rmult (f x) (Fgeometric m f x))
   end
 .
 
-Lemma FRgeometric_equal : forall n f x, Fgeometric n f x = Rgeometric n (f x).
+Lemma FRgeometric_equal {X : Type} : forall n f (x : X), Fgeometric n f x = Rgeometric n (f x).
 Proof.
   intros n f x. induction n.
   - trivial.
@@ -186,11 +188,11 @@ Proof.
     rewrite -> Rabs_pos_eq. lra. lra.
 Qed.
 
-Lemma Fgeometric_approx : forall n (f : R -> R) (d : R),
-  (d<1) -> (forall x, -1<=x<=1 -> Rabs (f x) <= d) ->
-    (forall x, -1<=x<=1 -> Rabs ( /(1-f x) - Rgeometric n (f x) ) <= d^(n+1)/(1-d) ).
+Lemma Fgeometric_approx {X : Type} : forall n (f : X -> R) (d : R) (D : Ensemble X),
+  (d<1) -> (forall x, Ensembles.In X D x -> Rabs (f x) <= d) ->
+    (forall x, Ensembles.In X D x -> Rabs ( /(1-f x) - Rgeometric n (f x) ) <= d^(n+1)/(1-d) ).
 Proof.
-  intros n f d.
+  intros n f d D.
   intros Hd Hy.
   intros x Hx.
   apply (Rgeometric_approx _ _ _ Hd).

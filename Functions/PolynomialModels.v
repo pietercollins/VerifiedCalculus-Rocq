@@ -2,7 +2,7 @@
  *  Functions/PolynomialModels.v
  *
  *  Copyright 2010 Milad Niqui
- *            2023 Pieter Collins
+ *            2023-26 Pieter Collins
  *
  ******************************************************************************)
 
@@ -24,6 +24,9 @@
  *)
 
 
+From Stdlib Require Import Ensembles.
+From Stdlib Require Import Sets.Relations_1.
+
 From Stdlib Require Export Reals.
 From Stdlib Require Export Reals.Rbase.
 From Stdlib Require Export Reals.Rfunctions.
@@ -36,118 +39,154 @@ From Stdlib Require Export List.
 From Stdlib Require Import Recdef.
 From Stdlib Require Import Lia.
 
+Require Import Utilities.Words.
 Require Export RealAddenda.
 Require Export Floats.
 
 Require Export Bounds.
 
 
-Open Scope R_scope.
 
+Declare Scope I_scope.
+Delimit Scope I_scope with I.
 
-Inductive is_sorted_fst {C:Type} : list (nat*C) -> Prop :=
+Inductive is_sorted_fst {I C : Type} {ltI : Relation I} : list (I*C) -> Prop :=
    | is_sorted_fst_nil : is_sorted_fst nil
    | is_sorted_fst_one : forall x, is_sorted_fst (cons x nil)
-   | is_sorted_fst_cons : forall x0 xs x1, head xs = Some x1 -> (fst x0<fst x1)%nat -> is_sorted_fst xs -> is_sorted_fst (cons x0 xs).
+   | is_sorted_fst_cons : forall x0 xs x1, head xs = Some x1 -> 
+       ltI (fst x0) (fst x1) -> is_sorted_fst xs -> is_sorted_fst (cons x0 xs).
 
-Lemma is_sorted_fst_cons_inv : forall {C:Type} (x:nat*C) xs, is_sorted_fst (cons x xs) -> is_sorted_fst xs.
+Arguments is_sorted_fst {I C} (ltI).
+
+Lemma is_sorted_fst_cons_inv {I C} {ltI : Relation I} : forall (x:I*C) xs, 
+  is_sorted_fst ltI (cons x xs) -> is_sorted_fst ltI xs.
 Proof.
- intros C x xs Hx; inversion Hx; trivial; apply is_sorted_fst_nil.
+ intros x xs Hx; inversion Hx; trivial; apply is_sorted_fst_nil.
 Qed.
 
-Lemma is_sorted_fst_cons_lt: forall {C:Type} x0 x1 (xs2: list (nat*C)), is_sorted_fst (x0 :: x1 :: xs2) -> (fst x0 < fst x1)%nat.
+Lemma is_sorted_fst_cons_lt {I C} {ltI : Relation I} : forall x0 x1 (xs2 : list (I*C)), 
+  is_sorted_fst ltI (x0 :: x1 :: xs2) -> ltI (fst x0) (fst x1).
 Proof.
- intros C x0 x1 xs2 Hxs. inversion Hxs. injection H1; intros H_; subst x1; assumption.
+ intros x0 x1 xs2 Hxs. inversion Hxs. injection H1; intros H_; subst x1; assumption.
 Qed.
 
-Definition Polynomial (F : Type) := list (nat*F).
 
-Definition Ptail {F} (p : list (nat * F)) : list (nat * F) :=
-  match p with
-  | nil => nil
-  | a0 :: p1 => p1
-  end
-.
+Definition element {X : Type} (x : X) (A : Ensemble X) := Ensembles.In X A x.
+Infix "∈" := element (at level 70, no associativity).
 
-Record PolynomialModel {F : Type} {FltF : Float F} : Type :=
-  { polynomial : list (nat * F); error: F; }.
 
-Arguments PolynomialModel (F) {FltF}.
+Definition Polynomial {I X : Type} { phi : I -> X -> R } {F : Type} := list (I*F).
+Arguments Polynomial {I X} (phi) (F).
 
 
 Section Polynomial_Models.
 
+Context `{I : Type} `{ltI : Relation I} `{OrderI : Order I ltI}.
+
+Open Scope I_scope.
+Infix "<" := ltI.
+Definition leI i1 i2 := ltI i1 i2 \/ i1=i2. 
+Infix "<=" := leI.
+Close Scope I_scope.
+
+Bind Scope I_scope with I.
+
+Record PolynomialModel {I X : Type} { phi : I -> X -> R } {F : Type} {FltF : Float F} :=
+  { polynomial : Polynomial phi F; error: F; }.
+Arguments PolynomialModel {I X} (phi) (F) {FltF}.
+
+
 Context `{F : Type} `{FltF : Float F}.
+Context `{X : Type}. 
+Context `{phi : I -> X -> R}.
 
-Fixpoint Pax_eval (p:list (nat*F)) (x:R) : R :=
-    match p with
-    | nil => 0
-    | fn :: p0 =>  (F.injR (snd fn) * (Rpow x (fst fn))) + Pax_eval p0 x
-    end.
-
-Lemma Pax_eval_eq : forall t p x,
-  Pax_eval (t :: p) x = (F.injR (snd t)) * (Rpow x (fst t)) + Pax_eval p x.
-Proof.
- intros; trivial.
-Qed.
-
-(* Polynomial norm: || p || = \sum_u |a_i| *)
-Function Pnorm (p: Polynomial F) : F :=
+Fixpoint Pax_eval (p : Polynomial phi F) (x : X) : R :=
   match p with
-  | nil  => F.null
-  | (n0,a0) :: l => F.add_up (F.abs_exact a0) (Pnorm l)
+  | nil => 0
+  | t0 :: p1 =>  (F.injR (snd t0) * (phi (fst t0) x)) + Pax_eval p1 x
   end.
 
-Lemma Pnorm_nil :
-  Pnorm nil = F.null.
-Proof.
-  rewrite Pnorm_equation; trivial.
-Qed.
+Definition PMmodels
+    (D : Ensemble X) (t:PolynomialModel phi F) (f:X->R) := 
+  forall x, x ∈ D -> (Rabs ((Pax_eval t.(polynomial) x) - f(x)) <= F.injR (t.(error)))%R .
 
-Lemma Pnorm_cons : forall n0 a0 l,
-  Pnorm ((n0,a0) :: l) = F.add_up (F.abs_exact a0) (Pnorm l).
-Proof.
-  intros n0 a0 l; rewrite Pnorm_equation; trivial.
-Qed.
+Definition Ptail (p : Polynomial phi F) : Polynomial phi F :=
+  tail p.
 
-Lemma Pnorm_property : forall p x,
-  -1 <= x <= 1 -> Rabs (Pax_eval p x) <= F.injR (Pnorm p).
+Lemma Pax_eval_nil : forall x,
+  @Pax_eval nil x = 0.
+Proof. trivial. Qed.
+
+Lemma Pax_eval_cons: forall t0 p1 x,
+  Pax_eval (t0 :: p1) x = (F.injR (snd t0)) * (phi (fst t0) x) + Pax_eval p1 x.
+Proof. trivial. Qed.
+
+(* Polynomial norm : || p || = \sum_u |a_i| *)
+Function Pnorm (p : Polynomial phi F) : F :=
+  match p with
+  | nil  => F.null
+  | t0 :: p1 => F.add_up (F.abs_exact (snd t0)) (Pnorm p1)
+  end.
+
+Lemma Pnorm_nil : Pnorm nil = F.null.
+Proof. trivial. Qed.
+
+Lemma Pnorm_cons : forall t0 p1,
+  Pnorm (t0 :: p1) = F.add_up (F.abs_exact (snd t0)) (Pnorm p1).
+Proof. trivial. Qed.
+
+Lemma Pnorm_cons_pair : forall i0 c0 p1,
+  Pnorm ((i0,c0) :: p1) = F.add_up (F.abs_exact c0) (Pnorm p1).
+Proof. trivial. Qed.
+
+Lemma Pnorm_correct {D : Ensemble X} (unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R) :
+ forall p x, x ∈ D -> (Rabs (Pax_eval p x) <= F.injR (Pnorm p))%R.
 Proof.
   intros p.
   intros x Hx.
-  induction p as [|(n0,a0) p].
-
-    simpl in *.
+  induction p as [|(i0,c0) p].
+  - rewrite -> Pax_eval_nil, Pnorm_nil.
     unfold F.null; rewrite F.ninjr_spec; rewrite Rabs_R0; auto with real.
-
-    rewrite Pnorm_cons.
-    simpl in *.
-    apply Rle_trans with ( (F.injR (F.abs_exact a0)) + F.injR (Pnorm p) ); [| apply Rge_le; apply F.add_up_spec].
-    apply Rle_trans with ( (Rabs (F.injR a0 * (pow x n0))) + (Rabs (Pax_eval p x))); [apply Rabs_triang|].
+  - rewrite -> Pax_eval_cons.
+    rewrite -> Pnorm_cons.
+    apply Rle_trans with ( (F.injR (F.abs_exact c0)) + F.injR (Pnorm p) ); [| apply Rge_le; apply F.add_up_spec].
+    apply Rle_trans with ( (Rabs (F.injR c0 * (phi i0 x))) + (Rabs (Pax_eval p x))); [apply Rabs_triang|].
     apply Rplus_le_compat; [|apply IHp].
     rewrite F.abs_exact_spec.
     rewrite Rabs_mult.
-    stepr (Rabs (F.injR a0)*1) by ring.
+    stepr (Rabs (F.injR c0)*1) by ring.
     apply Rmult_le_compat_l; [apply Rabs_pos|].
-    destruct Hx as [H1 H2].
-    apply Rabs_pow_le_1.
-    apply Rabs_le.
-    auto.
+    exact (unit_dom i0 x Hx).
 Qed.
 
-Function PMnorm (t: PolynomialModel F) : F :=
+
+Context `{D : Ensemble X}.
+Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
+Axiom unit_dom_inhabited : exists x, x ∈ D.
+
+
+
+Axiom Izero : I.
+Axiom phi0_unit : forall x, phi Izero x = 1.
+
+Context `{n : nat}.
+Axiom Bphi : I -> ( (Ordinal n) -> @Bounds F FltF ) -> @Bounds F FltF.
+Axiom Bmodels : ( (Ordinal n) -> @Bounds F FltF ) -> X -> Prop.
+
+Axiom Bphi_correct : forall i x y, Bmodels x y -> Bnds.models (Bphi i x) (phi i y).
+
+Open Scope R_scope.
+
+Function PMnorm (t : PolynomialModel phi F) : F :=
   F.add up (Pnorm t.(polynomial)) t.(error).
 
 (* `multiplying' by polynomial norm *)
 Definition Pscale_norm e sp := F.mul_up e (Pnorm sp).
 
-Definition Pdifference (p:Polynomial F) (f:R->R) (x:R) :=
+Definition Pdifference (p : Polynomial phi F) (f:X->R) (x:X) :=
   f(x)-(Pax_eval p x).
 
-Definition PMmodels (t:PolynomialModel F) (f:R->R) := forall x,
-  -1 <= x <= 1 -> Rabs ((Pax_eval t.(polynomial) x) - f(x)) <= F.injR (t.(error)) .
-
-Lemma PMmodels_extensional: forall t f1 f2, PMmodels t f1 -> (forall x, -1<=x<=1 -> f1 x = f2 x) -> PMmodels t f2.
+Lemma PMmodels_extensional : forall t f1 f2, PMmodels D t f1 -> (forall x, x ∈ D -> f1 x = f2 x) -> PMmodels D t f2.
 Proof.
  intros t f1 f2 H H_ext x Hx.
  specialize (H _ Hx).
@@ -155,36 +194,38 @@ Proof.
  f_equal. rewrite H_ext. reflexivity. exact Hx.
 Qed.
 
-Lemma PMerror_nonneg : forall t f, PMmodels t f -> 0<=F.injR t.(error).
+
+Lemma PMerror_nonneg : forall t f, PMmodels D t f -> 0<=F.injR t.(error).
 Proof.
- intros t f hyp;
- apply Rle_trans with (Rabs (Pax_eval t.(polynomial) 0 - f 0));[ apply Rabs_pos| apply hyp; auto with real].
+ intros t f Ht;
+ destruct unit_dom_inhabited as [x Hx].
+ apply Rle_trans with (Rabs (Pax_eval t.(polynomial) x - f x));[ apply Rabs_pos| apply Ht; auto with real].
 Qed.
 
-Definition PMzero : PolynomialModel F :=
+Definition PMzero : PolynomialModel phi F :=
   {| polynomial :=nil;  error:=F.null |}.
 
-Definition PMconstant a : PolynomialModel F :=
-  {| polynomial := (0%nat, a) :: nil; error := F.null |}.
+Definition PMconstant c : PolynomialModel phi F :=
+  {| polynomial := (Izero, c) :: nil; error := F.null |}.
 
-Definition PMerror_ball e : PolynomialModel F :=
+Definition PMerror_ball e : PolynomialModel phi F :=
   {| polynomial := nil; error := e |}.
 
 Lemma PMconstant_correct : forall a,
-  PMmodels (PMconstant a) (fun _ => F.injR a).
+  PMmodels D (PMconstant a) (fun _ => F.injR a).
 Proof.
   intros a.
   unfold PMmodels, PMconstant.
   simpl.
   intros x Hx.
   replace (F.injR F.null) with (0%R) by (unfold F.null; rewrite -> F.ninjr_spec; reflexivity).
-  rewrite -> Rmult_1_r. rewrite -> Rplus_0_r.
-  unfold Rminus. rewrite -> Rplus_opp_r. rewrite -> Rabs_R0. apply Req_le. exact eq_refl.
+  rewrite -> phi0_unit. rewrite -> Rplus_0_r.
+  unfold Rminus. rewrite -> Rmult_1_r. rewrite -> Rplus_opp_r. rewrite -> Rabs_R0. apply Req_le. exact eq_refl.
 Qed.
 
 
 Lemma PMnorm_correct : forall t f,
-  PMmodels t f -> forall x, -1<=x<=1 -> Rabs (f x) <= F.injR (PMnorm t).
+  PMmodels D t f -> forall x, x ∈ D -> Rabs (f x) <= F.injR (PMnorm t).
 Proof.
   intros t f H x Hx.
   destruct t as [p e].
@@ -203,56 +244,52 @@ Proof.
     exact H.
     field.
   - apply Rplus_le_compat_r.
-    apply Pnorm_property. exact Hx.
+    apply (Pnorm_correct unit_dom). exact Hx.
   - apply F.add_up_le_spec.
 Qed.
 
-Definition PMtail t : PolynomialModel F :=
+
+Definition PMtail (t : @PolynomialModel I X phi F FltF) : @PolynomialModel I X phi F FltF := 
   match t with
-  | {| polynomial := nil |} => PMzero
-  | {| polynomial := a0 :: p1; error :=e |} =>
-        {| polynomial := p1; error := e |}
+  | {| polynomial := nil; error :=e |} => 
+        @Build_PolynomialModel I X phi F FltF nil F.null
+  | {| polynomial := t0 :: p1; error :=e |} =>
+        @Build_PolynomialModel I X phi F FltF p1 e
   end.
 
-Theorem PMtail_correct:forall t f, PMmodels t f -> forall n a l,
-  t.(polynomial) = (n,a) :: l -> PMmodels (PMtail t) (fun x=>f(x)- (F.injR a)*(pow x n)).
+Theorem PMtail_correct:forall t f, PMmodels D t f -> forall i0 c0 p,
+  t.(polynomial) = (i0,c0) :: p -> PMmodels D (PMtail t) (fun x=>f(x)- (F.injR c0)*(phi i0 x)).
 Proof.
-  intros [[|(n0,a0) l0] e] f H_t n a l hyp.
+  intros [[|(i0,c0) p] e] f H_t i c l hyp.
   discriminate hyp.
 
   unfold PMmodels in *; simpl in *.
   intros x Hx.
-  specialize (H_t _ Hx); inversion hyp; subst n0; subst a0; subst l0;
-  stepl (Rabs (F.injR a * x ^ n + Pax_eval l x - f x)); trivial; f_equal. ring.
+  specialize (H_t _ Hx); inversion hyp; subst i0; subst c0; subst p;
+  stepl (Rabs (F.injR c * (phi i x) + Pax_eval l x - f x)); trivial; f_equal. ring.
 Qed.
 
 
 
-
-Fixpoint Peval {FF} {FltFF : Float FF}
-  (p : list (nat * FF)) (x : @Bounds FF FltFF) : @Bounds FF FltFF :=
+Fixpoint Peval
+  (p : list (I * F)) (x : (Ordinal n) -> @Bounds F FltF) : @Bounds F FltF :=
     match p with
     | nil => bounds F.null F.null
-    | a0 :: p1 => let c := bounds (snd a0) (snd a0) in
-                    let y := Bnds.pow x (fst a0) in
+    | t0 :: p1 => let c := bounds (snd t0) (snd t0) in
+                    let y := Bphi (fst t0) x in
                       Bnds.add (Bnds.mul c y) (Peval p1 x)
     end.
 
-Lemma Peval_cons : forall a0 p1 x, Peval (a0::p1) x =
-  Bnds.add (Bnds.mul (bounds (snd a0) (snd a0)) (Bnds.pow x (fst a0))) (Peval p1 x).
+Lemma Peval_nil : forall x, Peval nil x = bounds F.null F.null.
 Proof. intros. simpl. trivial. Qed.
 
-Lemma Pax_eval_cons : forall a0 p1 y, Pax_eval (a0::p1) y =
-  F.injR (snd a0) * (pow y (fst a0)) + (Pax_eval p1 y).
-Proof. intros. simpl. trivial. Qed.
-
-Lemma Pax_eval_cons_pair : forall a0 c0 p1 y, Pax_eval ((a0,c0)::p1) y =
-  F.injR c0 * (pow y a0) + (Pax_eval p1 y).
+Lemma Peval_cons : forall t0 p1 x, Peval (t0::p1) x =
+  Bnds.add (Bnds.mul (bounds (snd t0) (snd t0)) (Bphi (fst t0) x)) (Peval p1 x).
 Proof. intros. simpl. trivial. Qed.
 
 
 Lemma Peval_correct :
-  forall p x y, Bnds.models x y -> Bnds.models (Peval p x) (Pax_eval p y).
+  forall p x y, Bmodels x y -> Bnds.models (Peval p x) (Pax_eval p y).
 Proof.
   intros p x y H.
   induction p as [|a0 p1 IHp].
@@ -262,20 +299,20 @@ Proof.
   - rewrite -> Peval_cons, Pax_eval_cons.
     1: apply Bnds.add_correct.
     1: apply Bnds.mul_correct.
-    2: apply Bnds.pow_correct.
+    2: apply Bphi_correct.
     -- unfold Bnds.models. split; apply Rle_refl.
     -- exact H.
     -- exact IHp.
 Qed.
 
 
-Definition PMeval (t : PolynomialModel F) (x : Bounds F) : Bounds F :=
+Definition PMeval (t : PolynomialModel phi F) (x : (Ordinal n) -> Bounds F) : Bounds F :=
   Bnds.add
     (Peval t.(polynomial) x)
     (bounds (F.neg t.(error)) (t.(error))).
 
-Theorem PMeval_correct : forall t f x y, (-1 <= y <= 1) ->
-  PMmodels t f -> Bnds.models x y -> Bnds.models (PMeval t x) (f y).
+Theorem PMeval_correct : forall t f x y, y ∈ D ->
+  PMmodels D t f -> Bmodels x y -> Bnds.models (PMeval t x) (f y).
 Proof.
   intros t f x y Hy.
   destruct t as [p e].

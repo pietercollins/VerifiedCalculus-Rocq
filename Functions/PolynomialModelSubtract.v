@@ -23,6 +23,10 @@
  *)
 
 
+
+From Stdlib Require Import Ensembles.
+From Stdlib Require Import Sets.Relations_1.
+
 Require Export PolynomialModels.
 Require Export PolynomialModelAdd.
 
@@ -30,13 +34,16 @@ Section Polynomial_Model_Subtract.
 
 Open Scope R_scope.
 
+Context `{I : Type} `{ltI : Relation I}.
 Context `{F : Type} `{FltF : Float F}.
+Context `{X : Type} `{phi : I -> X -> R}.
+Context `{D : Ensemble X}.
 
 
-Fixpoint Pnegate (p : list (nat * F)) : list (nat * F) :=
+Fixpoint Pnegate (p : Polynomial phi F) : Polynomial phi F :=
   match p with
   | nil => nil
-  | (m0,c0) :: p1 => (m0, F.neg c0) :: (Pnegate p1)
+  | (i0,c0) :: p1 => (i0, F.neg c0) :: (Pnegate p1)
   end.
 
 Lemma Pnegate_eq_nil : Pnegate nil = nil.
@@ -51,7 +58,7 @@ Proof.
 Qed.
 
 Proposition is_sorted_polynomial_negate : forall p,
-  is_sorted_fst p -> is_sorted_fst (Pnegate p).
+  is_sorted_fst ltI p -> is_sorted_fst ltI (Pnegate p).
 Proof.
   intros p.
   induction p as [|a0 p1].
@@ -75,12 +82,12 @@ Proof.
 Qed.
 
 
-Definition PMneg (t : PolynomialModel F) : PolynomialModel F :=
+Definition PMneg (t : @PolynomialModel I X phi F FltF) : PolynomialModel :=
   {| polynomial := Pnegate t.(polynomial);
      error := t.(error) |}.
 
 Theorem PMneg_correct : forall t f,
-  PMmodels t f -> PMmodels (PMneg t) (fun x => - f x).
+  PMmodels D t f -> PMmodels D (PMneg t) (fun x => - f x).
 Proof.
   intros t.
   destruct t as [p e].
@@ -93,28 +100,28 @@ Proof.
     exact H.
   - destruct a0 as [m0 c0].
     intros f H x Hx.
-    set (f1 := fun x => f x - (F.injR c0) * x^m0).
-    assert (f x = (F.injR c0) * x^m0 + f1 x) as Hf1 by (unfold f1; field).
+    set (f1 := fun x => f x - (F.injR c0) * phi m0 x).
+    assert (f x = (F.injR c0) * phi m0 x + f1 x) as Hf1 by (unfold f1; field).
     specialize (IHp1 f1).
     unfold PMneg, PMmodels in *.
     simpl in *.
-    replace (F.injR (F.neg c0) * x ^ m0 +
+    replace (F.injR (F.neg c0) * phi m0 x +
               Pax_eval (Pnegate p1) x - - f x)
       with (Pax_eval (Pnegate p1) x - - f1 x)
       by (rewrite -> Hf1; rewrite -> F.neg_exact_spec; field).
       apply IHp1; [|exact Hx].
       intros x' Hx'.
-      replace (Pax_eval p1 x' - f1 x') with (F.injR (snd (m0, c0)) * x' ^ fst (m0, c0) + Pax_eval p1 x' - f x').
+      replace (Pax_eval p1 x' - f1 x') with (F.injR (snd (m0, c0)) * phi (fst (m0, c0)) x' + @Pax_eval I  F FltF X phi p1 x' - f x').
       apply H; exact Hx'.
       unfold f1; simpl; field.
 Qed.
 
 
 
-Definition PMsub t1 t2 := PMadd t1 (PMneg t2).
+Definition PMsub (t1 t2 : @PolynomialModel I X phi F FltF) := @PMadd F FltF I ltI X phi t1 (PMneg t2).
 
 Theorem PMsub_correct : forall t1 t2 f1 f2,
-  PMmodels t1 f1 -> PMmodels t2 f2 -> PMmodels (PMsub t1 t2) (fun x => f1 x - f2 x).
+  PMmodels D t1 f1 -> PMmodels D t2 f2 -> PMmodels D (PMsub t1 t2) (fun x => f1 x - f2 x).
 Proof.
   intros t1 t2 f1 f2 H1 H2.
   unfold PMsub, Rminus.
