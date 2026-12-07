@@ -72,6 +72,10 @@ Record Ordinal (n : nat) := {
 
 Definition ord {n : nat} (m : nat) (p : m < n) : Ordinal n := {| val:=m; val_lt := p |}.
 
+Definition ord_succ { n : nat } (k : Ordinal n) : Ordinal (S n) :=
+  ord (S k.(val n)) (proj1 (Nat.succ_lt_mono k n) k.(val_lt n)).
+
+
 Lemma ordinal_eq : forall {n:nat} (k1 k2 : Ordinal n),
   k1.(val n) = k2.(val n) -> k1 = k2.
 Proof.
