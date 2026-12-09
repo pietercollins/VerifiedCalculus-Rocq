@@ -73,6 +73,8 @@ Functions/PolynomialModelMultivariateAntiderivative.v
 
 Sets/OpenCompactOvertSets.v
 
+Dynamics/Picard.v
+
 Systems/Causality.v
 Systems/BehaviourComposition.v
 Systems/SystemComposition.v

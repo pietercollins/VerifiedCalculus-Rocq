@@ -26,6 +26,7 @@ From Stdlib Require Import Lia.
 From Stdlib Require Import Reals.
 Require Import Utilities.Words.
 
+Require Export Algebra.Algebras.
 
 Abbreviation Vec := Wrd.
 
@@ -40,21 +41,30 @@ Proof. lia. Qed.
 Definition Missing (n : nat) (j : Ordinal n) (T : Type) :=
   { k : nat | k < n /\ k <> j } -> T.
 
-
-Definition inject {T : Type} {n : nat} {j : Ordinal n} (w : Missing n j T) (x : T) : Wrd n T := 
+Definition replace {T : Type} {n : nat} (w : Wrd n T) (j : Ordinal n) (x : T) : Wrd n T := 
   fun (k : Ordinal n) => match Nat.eq_dec k j with 
   | left _ => x
-  | right Hjnek => w (exist _ _ (conj k.(val_lt _) Hjnek))
+  | right _ => w k
   end.
 
 Close Scope nat_scope.
 
+Definition is_scalar_antiderivative_at (If f : R -> R) (x : R) := 
+  derivable_pt_lim If x (f x).
+
 Definition is_scalar_antiderivative (If f : R -> R) := 
   forall x, derivable_pt_lim If x (f x).
 
+
+Definition partial_derivable_pt_lim {n : nat} (If : Vec n R -> R) (j : Ordinal n) (x : Vec n R) (l : R) := 
+  derivable_pt_lim (fun t => If (replace x j t)) (x j) l.
+
 (* If(...,tj,...) = int_0^tj f(t0,...,s,...) ds *)
+Definition is_antiderivative_at {n : nat} (If f : Vec n R -> R) (j : Ordinal n) (x : Vec n R) :=
+  partial_derivable_pt_lim If j x (f x).
+
 Definition is_antiderivative {n : nat} (If f : Vec n R -> R) (j : Ordinal n) :=
-  forall (x : Missing n j R), is_scalar_antiderivative (fun t => If (inject x t)) (fun t => f (inject x t)).
+  forall (x : Vec n R), derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x).
 
 
 
@@ -83,26 +93,6 @@ Class ValidatedFunctionAlgebra {N : nat} {VF VR : Type} := {
 
 End Multivariate.
 
-Module Algebras.
-
-Class Algebra {X A : Type} := {
-  cnst : X -> A;
-  add : A -> A -> A;
-  mul : A -> A -> A;
-}.
-Arguments Algebra (X A) : clear implicits.
-
-
-Instance Inject_Algebra {X VX A} ( inj : X -> VX ) (alg : @Algebra VX A) : @Algebra X A := 
-{
-  cnst := fun (x : X) => @cnst VX A alg (inj x);
-  add := @add VX A alg;
-  mul := @mul VX A alg;
-}.
-
-End Algebras.
-
-Abbreviation Algebra := Algebras.Algebra.
 
 Module Univariate.
 

@@ -23,6 +23,7 @@
  *)
 
 
+From Stdlib Require Import NArith.
 From Stdlib Require Import Reals.
 From Stdlib Require Import Lra.
 
@@ -859,55 +860,6 @@ Proof.
 Qed.
 
 
-Fixpoint pow (x : Bounds F) (n:nat) : Bounds F :=
-  match n with
-  | O => bounds F.unit F.unit
-  | S m => mul x (pow x m)
-  end.
-
-Lemma pow_succ : forall x n, pow x (S n) = mul x (pow x n).
-Proof. intros. simpl. auto. Qed.
-
-Lemma pow_correct : forall (x : Bounds F) (n:nat) (y : R),
-    models x y -> models (pow x n) (Rpow y n).
-Proof.
-  intros x n y H.
-  induction n as [|n Hn].
-  - simpl. unfold F.unit.
-    rewrite -> F.ninjr_spec.
-    split; apply Rle_refl.
-  - rewrite -> pow_succ.
-    replace (y ^ (S n)) with (y * y^n).
-    apply mul_correct; [exact H|exact Hn].
-    rewrite <- Nat.add_1_l.
-    rewrite -> Rdef_pow_add.
-    rewrite -> pow_1.
-    reflexivity.
-Qed.
-
-
-Definition mag (x : Bounds F) : F :=
-  F.max (F.neg (lower x)) (upper x).
-
-Lemma mag_correct : forall x r, models x r -> Rabs r <= F.injR (mag x).
-Proof.
-  unfold models, mag.
-  intros x r Hxr.
-  destruct x as [l u]; simpl.
-  rewrite -> F.max_exact_spec, F.neg_exact_spec.
-  set (F.injR l) as yl; set (F.injR u) as yu.
-  destruct (Rle_or_le r 0) as [Hrle0|H0ler].
-  - rewrite -> Rabs_neg_eq. transitivity (-yl).
-    apply Ropp_le_contravar; exact (proj1 Hxr). exact (Rmax_l _ _). exact Hrle0.
-  - rewrite -> Rabs_pos_eq. transitivity yu.
-    exact (proj2 Hxr). exact (Rmax_r _ _). exact H0ler.
-Qed.
-
-
-
-Axiom Fhlf : F -> F.
-Axiom Fhlf_exact_spec : forall x, F.injR (Fhlf x) = (F.injR x) / 2.
-Axiom Fsub_down_less : forall u, F.injR u < 1 -> F.injR (F.sub down F.unit u) > 0.
 
 Definition sqr : Bounds F -> Bounds F :=
   fun x => match x with bounds l u =>
@@ -964,6 +916,103 @@ Proof.
            ---- now apply Rmax_r.
 Qed.
 
+
+Fixpoint powN_positive (x : Bounds F) (n : positive) : Bounds F :=
+  match n with
+  | xI m => mul x (sqr (powN_positive x m))
+  | xO m => sqr (powN_positive x m)
+  | xH => x
+  end.
+
+Definition powN (x : Bounds F) (n : N) : Bounds F :=
+  match n with
+  | N0 => bounds F.unit F.unit
+  | Npos m => powN_positive x m
+  end.
+
+Local Lemma powN_positive_xI : forall x n, powN_positive x (xI n) = mul x (sqr (powN_positive x n)).
+Proof. intros. simpl. auto. Qed.
+Local Lemma powN_positive_xO : forall x n, powN_positive x (xO n) = sqr (powN_positive x n).
+Proof. intros. simpl. auto. Qed.
+
+Lemma powN_correct : forall (x : Bounds F) (n : N) (y : R),
+    models x y -> models (powN x n) (RpowN y n).
+Proof.
+  intros x n y H.
+  destruct n as [|n].
+  2: induction n as [n Hn|n Hn|].
+  - simpl. unfold F.unit.
+    rewrite -> F.ninjr_spec.
+    split; apply Rle_refl.
+  - unfold powN. rewrite -> powN_positive_xI.
+    unfold RpowN, N.to_nat. rewrite -> Pos2Nat.inj_xI.
+    rewrite <- Nat.add_1_l.
+    rewrite -> Rdef_pow_add.
+    rewrite -> pow_1.
+    rewrite -> Nat.mul_comm.
+    rewrite -> pow_mult.
+    rewrite <- Rsqr_pow2.
+    apply mul_correct.
+    -- exact H.
+    -- apply sqr_correct; exact Hn.
+  - unfold powN. rewrite -> powN_positive_xO.
+    unfold RpowN, N.to_nat. rewrite -> Pos2Nat.inj_xO.
+    rewrite -> Nat.mul_comm.
+    rewrite -> pow_mult.
+    rewrite <- Rsqr_pow2.
+    apply sqr_correct. 
+    exact Hn.
+  - unfold RpowN. simpl. rewrite -> Rmult_1_r. exact H.
+Qed.
+
+
+
+Fixpoint pow (x : Bounds F) (n:nat) : Bounds F :=
+  match n with
+  | O => bounds F.unit F.unit
+  | S m => mul x (pow x m)
+  end.
+
+Lemma pow_correct : forall (x : Bounds F) (n:nat) (y : R),
+    models x y -> models (pow x n) (Rpow y n).
+Proof.
+  intros x n y H.
+  induction n as [|n Hn].
+  - simpl. unfold F.unit.
+    rewrite -> F.ninjr_spec.
+    split; apply Rle_refl.
+  - rewrite -> Rpow_succ.
+    replace (y ^ (S n)) with (y * y^n).
+    apply mul_correct; [exact H|exact Hn].
+    rewrite <- Nat.add_1_l.
+    rewrite -> Rdef_pow_add.
+    rewrite -> pow_1.
+    reflexivity.
+Qed.
+
+
+Definition mag (x : Bounds F) : F :=
+  F.max (F.neg (lower x)) (upper x).
+
+Lemma mag_correct : forall x r, models x r -> Rabs r <= F.injR (mag x).
+Proof.
+  unfold models, mag.
+  intros x r Hxr.
+  destruct x as [l u]; simpl.
+  rewrite -> F.max_exact_spec, F.neg_exact_spec.
+  set (F.injR l) as yl; set (F.injR u) as yu.
+  destruct (Rle_or_le r 0) as [Hrle0|H0ler].
+  - rewrite -> Rabs_neg_eq. transitivity (-yl).
+    apply Ropp_le_contravar; exact (proj1 Hxr). exact (Rmax_l _ _). exact Hrle0.
+  - rewrite -> Rabs_pos_eq. transitivity yu.
+    exact (proj2 Hxr). exact (Rmax_r _ _). exact H0ler.
+Qed.
+
+
+
+Axiom Fhlf : F -> F.
+Axiom Fhlf_exact_spec : forall x, F.injR (Fhlf x) = (F.injR x) / 2.
+Axiom Fsub_down_less : forall u, F.injR u < 1 -> F.injR (F.sub down F.unit u) > 0.
 
 Definition hlf : Bounds F -> Bounds F :=
   fun x => match x with bounds l u => bounds (Fhlf l) (Fhlf u) end.

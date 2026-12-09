@@ -33,6 +33,7 @@ From Stdlib Require Import Reals.Rbasic_fun.
 From Stdlib Require Import Reals.Rbasic_fun.
 From Stdlib Require Import Reals.Rdefinitions.
 
+From Stdlib Require Import NArith .
 From Stdlib Require Import Lra.
 
 Open Scope R_scope.
@@ -44,6 +45,7 @@ Proof. reflexivity. Qed.
 Lemma Rpow_one : forall x, Rpow x (1%nat) = x.
 Proof. intro x. simpl. exact (Rmult_1_r x). Qed.
 
+Definition RpowN : R -> N -> R := fun x n => pow x (N.to_nat n).
 
 Lemma Rlt_stepl:forall x y z, Rlt x y -> x=z -> Rlt z y.
 Proof.

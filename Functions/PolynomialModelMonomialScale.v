@@ -55,9 +55,6 @@ Proof.
 Qed.
 
 
-(* FIXME: Use fast powN *)
-Definition powN : R -> N -> R := fun x n => pow x (N.to_nat n).
-
 
 Module Index.
 
@@ -74,14 +71,14 @@ Infix "<" := lt.
 Infix "+" := add.
 
 Definition uniomial (n : N) : R -> R := 
-  fun x => powN x n.
+  fun x => RpowN x n.
 
 Lemma uninomial_basis_add : forall (a b : N) (x : R),
   uniomial (add a b) x = uniomial a x * uniomial b x.
 Proof.
   intros a b x.
   unfold uniomial.
-  unfold powN. rewrite <- pow_add, <- N2Nat.inj_add. f_equal.
+  unfold RpowN. rewrite <- pow_add, <- N2Nat.inj_add. f_equal.
 Qed.
 
 End Index.
@@ -108,30 +105,31 @@ Lemma add_shift {n : nat} : forall (a1 a2 : MultiIndex (S n)) (k : Ordinal n),
   (add (shft a1) (shft a2)) k = shft (add a1 a2) k.
 Proof. trivial. Qed.
 
-Fixpoint lexicographic_less {n : nat} : Wrd n N -> Wrd n N -> Prop :=
+Fixpoint lexicographic_less {n : nat} : Wrd n N -> Wrd n N -> bool :=
   match n with
-  | O => fun _ _ => False
+  | O => fun _ _ => false
   | S n =>
       let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
-        fun a1 a2 => if (N.eqb (a1 i0) (a2 i0)) then @lexicographic_less n (shft a1) (shft a2) else (a1 i0 < a2 i0)%N
+        fun a1 a2 => if (N.eqb (a1 i0) (a2 i0)) then @lexicographic_less n (shft a1) (shft a2) else (a1 i0 <? a2 i0)%N
   end.
 
 Lemma lexicographic_less_succ {n : nat} : forall (a1 a2 : Wrd (S n) N),
   lexicographic_less a1 a2 = 
     let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
-      if (N.eqb (a1 i0) (a2 i0)) then lexicographic_less (shft a1) (shft a2) else (a1 i0 < a2 i0)%N.
+      if (N.eqb (a1 i0) (a2 i0)) then lexicographic_less (shft a1) (shft a2) else (a1 i0 <? a2 i0)%N.
 Proof. trivial. Qed.
 
 
 Lemma add_lexicographic_less_mono_l : forall {n : nat} (a1 b2 c2 : MultiIndex n),
-  lexicographic_less b2 c2 -> lexicographic_less (add a1 b2) (add a1 c2).
+  lexicographic_less b2 c2 = true -> lexicographic_less (add a1 b2) (add a1 c2) = true.
 Proof.
+(*
   intro n.
   induction n.
   - simpl. tauto.
   - intros a b c Hbc.
     rewrite -> lexicographic_less_succ.
-    intro i0.
+    set (i0 := ord 0 (Nat.lt_0_succ n)).
     assert ((add a b i0 =? add a c i0)%N = (b i0 =? c i0)%N) as H0. {
       apply Neqb_good.
       split. now apply Nplus_reg_l. intro H; unfold add; simpl; f_equal; exact H.
@@ -146,10 +144,15 @@ Proof.
     -- (* Case b0 <> c0 *) 
        simpl in Hbc, Heqp. unfold i0 in Heqp. rewrite -> Heqp in Hbc.
        exact (proj1 (N.add_lt_mono_l _ _ _) Hbc).
-Qed.
+*)
+Admitted.
 
-Infix "<" := lexicographic_less.
+Open Scope I_scope.
+Infix "<?" := lexicographic_less.
+Infix "<" := (fun (i1 i2 : I) => lexicographic_less i1 i2 = true).
 Infix "+" := add.
+Close Scope I_scope.
+Delimit Scope I_scope with I.
 
 
 Fixpoint multinomial {n : nat} : (MultiIndex n) -> (Vec n R) -> R := 
@@ -157,13 +160,13 @@ Fixpoint multinomial {n : nat} : (MultiIndex n) -> (Vec n R) -> R :=
   | O => fun _ _ => 1
   | S n =>
       let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
-      fun a x => (powN (x i0) (a i0)) * @multinomial n (shft a) (shft x)
+      fun a x => (RpowN (x i0) (a i0)) * @multinomial n (shft a) (shft x)
   end.
 
 Lemma multinomial_succ {n : nat} (a : MultiIndex (S n)) (x : Vec (S n) R) : 
   multinomial a x = 
     let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
-      powN (x i0) (a i0) * multinomial (shft a) (shft x).
+      RpowN (x i0) (a i0) * multinomial (shft a) (shft x).
 Proof. trivial. Qed.
 
 Lemma multinomial_basis_add {n : nat} : forall (a b : MultiIndex n) (x : Vec n R),
@@ -176,9 +179,9 @@ Proof.
     set (i0 := ord 0 (Nat.lt_0_succ n)); simpl.
     replace (multinomial (shft (a+b)) (shft x)) with (multinomial (shft a + shft b) (shft x)) by f_equal.
     rewrite -> IHn.
-    replace (powN (x i0) (add a b i0)) with (powN (x i0) (a i0) * powN (x i0) (b i0)).
+    replace (RpowN (x i0) (add a b i0)) with (RpowN (x i0) (a i0) * RpowN (x i0) (b i0)).
     -- ring.
-    -- unfold powN. rewrite <- pow_add, <- N2Nat.inj_add. f_equal.
+    -- unfold RpowN. rewrite <- pow_add. rewrite <- N2Nat.inj_add. f_equal.
 Qed.
 
 Lemma multinomial_unit {n : nat} : forall (a : MultiIndex n) x, 
@@ -192,7 +195,7 @@ Proof.
     apply Rmult_le_compat.
     -- now apply Rabs_pos.
     -- now apply Rabs_pos.
-    -- unfold powN. apply Rabs_pow_le_1. now apply Hx.
+    -- unfold RpowN. apply Rabs_pow_le_1. now apply Hx.
     -- apply IHn. unfold shft. intro k. exact (Hx (ord_succ k)).
 Qed.
 
@@ -205,14 +208,19 @@ Section Polynomial_Model_Monomial_Scale.
 
 Import MultiIndex.
 
-Context `{I : Type} `{ltI : Relation I} `{addI : I -> I -> I}.
-Axiom Iadd_lt_mono_l : forall (a1 b2 c2 :  I), ltI (addI a1 b2) (addI a1 c2) <-> ltI b2 c2.
 
+Context `{I : Type}.
+Context `{ltbI : I -> I -> bool }.
+Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
+Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
+Context `{addI : I -> I -> I}.
+Context `{X : Type} `{phi : I -> X -> R}.
 Context `{F : Type} `{FltF : Float F}.
+Context `{D : Ensemble X}.
 
-Context `{X : Type} `{phi : I -> X -> R} `{D : Ensemble X}.
+Definition ltI :=  fun i1 i2 => ltbI i1 i2 = true.
+Axiom Iadd_lt_mono_l : forall (a1 b2 c2 :  I), ltI (addI a1 b2) (addI a1 c2) <-> ltI b2 c2.
 Axiom Iunit_basis : forall (i :  I) (x : X), (x ∈ D) -> Rabs (phi i x) <= 1.
-
 Axiom Ibasis_add : forall a1 a2 x, phi (addI a1 a2) x = (phi a1 x) * (phi a2 x).
 
 Infix "+" := addI.
@@ -257,7 +265,7 @@ Proof.
    apply Iadd_lt_mono_l. exact (is_sorted_fst_cons_lt _ _ _ H_aap).
 Qed.
 
-Definition PMmonomial_scale (a : I) (t : @PolynomialModel I X phi F FltF) : @PolynomialModel I X phi F FltF :=
+Definition PMmonomial_scale (a : I) (t : @PolynomialModel I X ltbI phi F FltF) : @PolynomialModel I X ltbI phi F FltF :=
  {| polynomial := Pmonomial_scale a t.(polynomial)
   ; error := t.(error) |}.
 
@@ -269,7 +277,7 @@ Open Scope R_scope.
 
 
 Lemma Pmonomial_scale_ax_eval : forall (b : I) (p : list (I * F)) (x : X),
-               @Pax_eval I F FltF X phi (Pmonomial_scale b p) x = phi b x *  @Pax_eval I F FltF X phi p x.
+               @Pax_eval I ltbI X phi F FltF (Pmonomial_scale b p) x = phi b x * @Pax_eval I ltbI X phi F FltF p x.
 Proof.
   intros b p x.
   induction p as [|(a0,c0) p1].

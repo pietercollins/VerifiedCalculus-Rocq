@@ -2,7 +2,7 @@
  *  Functions/PolynomialModelsSweep.v
  *
  *  Copyright 2010 Milad Niqui
- *            2023 Pieter Collins
+ *            2023-26 Pieter Collins
  *
  ******************************************************************************)
 
@@ -35,11 +35,15 @@ From Stdlib Require Import Lia.
 
 Section Polynomial_Model_Sweep.
 
-Context `{I : Type} `{ltI : I -> I -> Prop} `{OrderI : Order I ltI}.
+Context `{I : Type}.
+Context `{ltbI : I -> I -> bool }.
+Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
+Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
+Context `{X : Type} `{phi : I -> X -> R}.
 Context `{F : Type} `{FltF : Float F}.
+Context `{D : Ensemble X}.
 
-Context `{X : Type} `{phi : I -> X -> R} `{D : Ensemble X}.
-
+Definition ltI i1 i2 := ltbI i1 i2 = true.
 Definition leI i1 i2 := ltI i1 i2 \/ i1=i2. 
 Lemma Ilt_le_incl : forall i1 i2, ltI i1 i2 -> leI i1 i2.
 Proof. intros i1 i2 H. unfold leI. left. exact H. Qed.
@@ -60,7 +64,7 @@ Infix "<=" := leI.
 Close Scope I_scope.
 
 Definition Iis_sorted_fst := @PolynomialModels.is_sorted_fst I F ltI.
-Definition IPax_eval := @PolynomialModels.Pax_eval I F FltF X phi.
+Definition IPax_eval := @PolynomialModels.Pax_eval I ltbI X phi F FltF.
 
 (*
 Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial I F) : (Polynomial I F * F) :=
@@ -72,7 +76,7 @@ Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial I F) : (Polynomial I F * F
 .
 *)
 
-Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial phi F) : (Polynomial phi F * F) :=
+Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial ltbI phi F) : (Polynomial ltbI phi F * F) :=
   match p with
   | nil => (nil,F.null)
   | t0 :: p1 => if (r t0)
@@ -81,7 +85,7 @@ Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial phi F) : (Polynomial phi F
   end
 .
 
-Fixpoint Psweep_ax_error (r : (I * F) -> bool) (p : Polynomial phi F) : R :=
+Fixpoint Psweep_ax_error (r : (I * F) -> bool) (p : Polynomial ltbI phi F) : R :=
   match p with
   | nil => 0%R
   | t0::p1 => (if (r t0) then Rabs (F.injR (snd t0)) else 0%R) + Psweep_ax_error r p1
@@ -308,7 +312,7 @@ Definition PMsweep (r : (I * F) -> bool) (t : PolynomialModel) : PolynomialModel
         {| polynomial:=fst (Psweep r p); error := F.add up e (snd (Psweep r p)) |}
   end.
 
-Definition Pmodels (p : Polynomial phi F) f e := forall x, x ∈ D -> (Rabs (IPax_eval p x - f x) <= e)%R.
+Definition Pmodels (p : Polynomial ltbI phi F) f e := forall x, x ∈ D -> (Rabs (IPax_eval p x - f x) <= e)%R.
 
 Theorem Psweep_pre_correct : forall r p f e,
   Pmodels p f e -> Pmodels (fst (Psweep r p)) f (Psweep_ax_error r p + e).

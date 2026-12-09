@@ -41,14 +41,18 @@ Section Polynomial_Model_Multiply.
 
 Import MultiIndex.
 
-Context `{I : Type} `{ltI : Relation I} `{addI : I -> I -> I}.
-Axiom Iadd_lt_mono_l : forall (a1 b2 c2 :  I), ltI (addI a1 b2) (addI a1 c2) <-> ltI b2 c2.
-
+Context `{I : Type}.
+Context `{ltbI : I -> I -> bool }.
+Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
+Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
+Context `{addI : I -> I -> I}.
+Context `{X : Type} `{phi : I -> X -> R}.
 Context `{F : Type} `{FltF : Float F}.
+Context `{D : Ensemble X}.
 
-Context `{X : Type} `{phi : I -> X -> R} `{D : Ensemble X}.
+Definition ltI :=  fun i1 i2 => ltbI i1 i2 = true.
+Axiom Iadd_lt_mono_l : forall (a1 b2 c2 :  I), ltI (addI a1 b2) (addI a1 c2) <-> ltI b2 c2.
 Axiom Iunit_basis : forall (i :  I) (x : X), (x ∈ D) -> Rabs (phi i x) <= 1.
-
 Axiom Ibasis_add : forall a1 a2 x, phi (addI a1 a2) x = (phi a1 x) * (phi a2 x).
 
 Open Scope I_scope.
@@ -57,12 +61,12 @@ Close Scope I_scope.
 
 Open Scope R_scope.
 
-Function Pmul (p1 p2 : Polynomial phi F)
+Function Pmul (p1 p2 : Polynomial ltbI phi F)
     {measure (fun p => length p) p1} : PolynomialModel :=
   match p1 with
   | nil => PMzero
   | t0 :: p1' =>
-        @PMadd F FltF I ltI X phi (PMscal (snd t0) (@PMmonomial_scale I addI F FltF X phi (fst t0) {| polynomial:=p2; error:=F.null |}))
+        @PMadd I ltbI X phi F FltF (PMscal (snd t0) (@PMmonomial_scale I ltbI addI X phi F FltF (fst t0) {| polynomial:=p2; error:=F.null |}))
                           (Pmul (tail p1) p2)
   end.
 Proof.
@@ -76,15 +80,15 @@ Proof.
 Qed.
 
 Lemma Pmul_cons : forall t0 p1 p2,
-  Pmul ( t0 :: p1) p2 =
-    @PMadd F FltF I ltI X phi (PMscal (snd t0) (@PMmonomial_scale I addI F FltF X phi (fst t0) {| polynomial:=p2; error:=F.null |}))
+  Pmul (t0 :: p1) p2 =
+    @PMadd I ltbI X phi F FltF (PMscal (snd t0) (@PMmonomial_scale I ltbI addI X phi F FltF (fst t0) {| polynomial:=p2; error:=F.null |}))
           (Pmul p1 p2).
 Proof.
  intros t0 p1 p2; rewrite Pmul_equation; trivial.
 Qed.
 
 
-Theorem Pmul_correct : forall (p1 p2 : Polynomial phi F),
+Theorem Pmul_correct : forall (p1 p2 : Polynomial ltbI phi F),
   PMmodels D (Pmul p1 p2) (fun x=> (Pax_eval p1 x) * (Pax_eval p2 x)).
 Proof.
   intros p1 p2.
@@ -98,11 +102,11 @@ Proof.
   - destruct t0 as (a0,c0).
     rewrite Pmul_cons.
     simpl.
-    set (p1 := p1' : Polynomial phi F).
+    set (p1 := p1' : Polynomial ltbI phi F).
     apply PMmodels_extensional with 
       (f1 := fun x=> ((F.injR c0)*((phi a0 x)*(Pax_eval p2 x))) + ((Pax_eval p1 x))*(Pax_eval p2 x)) .
     2: { intros; simpl. ring. }
-    apply PMadd_correct.
+    apply (@PMadd_correct I ltbI OrderI lt_eq_lt_decI).
     2: apply IHp1'.
     apply PMscal_correct; apply PMmonomial_scale_correct.
     unfold PMmodels.
@@ -115,14 +119,14 @@ Qed.
 
 Theorem Pscale_norm_error : forall (t1 t2 : PolynomialModel) f1 f2,
   PMmodels D t1 f1 -> PMmodels D t2 f2 ->
-    @PMmodels I F FltF X phi D {| polynomial := nil;
+    @PMmodels I ltbI X phi F FltF D {| polynomial := nil;
                 error := (F.add_up (Pscale_norm t1.(error) t2.(polynomial))
                               (F.add_up (Pscale_norm t2.(error) t1.(polynomial))
                                       (F.mul_up t1.(error) t2.(error))))
            |}
  (fun x=> (Pdifference t1.(polynomial) f1 x)*(Pax_eval t2.(polynomial) x) +
           (Pdifference t2.(polynomial) f2 x)*(Pax_eval t1.(polynomial) x) +
-          (@Pdifference I F FltF X phi t1.(polynomial) f1 x)*(@Pdifference I F FltF X phi t2.(polynomial) f2 x) ).
+          (@Pdifference I ltbI X phi F FltF t1.(polynomial) f1 x)*(@Pdifference I ltbI X phi F FltF t2.(polynomial) f2 x) ).
 Proof.
   intros t1 t2 f1 f2 H1 H2 x Hx.
   specialize (H1 x Hx); specialize (H2 x Hx).
@@ -164,26 +168,26 @@ Proof.
 Qed.
 
 
-Definition PMmul (t1 t2 : @PolynomialModel I X phi F FltF) : PolynomialModel :=
-    @PMadd F FltF I ltI X phi (Pmul t1.(polynomial) t2.(polynomial))
+Definition PMmul (t1 t2 : @PolynomialModel I X ltbI phi F FltF) : PolynomialModel :=
+    @PMadd I ltbI X phi F FltF (Pmul t1.(polynomial) t2.(polynomial))
                {| polynomial := nil
                 ; error:=  (F.add_up (Pscale_norm t1.(error) t2.(polynomial))
                                    (F.add_up (Pscale_norm t2.(error) t1.(polynomial))
                                            (F.mul_up t1.(error) t2.(error)))) |}.
 
-Theorem PMmul_correct : forall (t1 t2 : @PolynomialModel I X phi F FltF) (f1 f2 : X -> R),
+Theorem PMmul_correct : forall (t1 t2 : @PolynomialModel I X ltbI phi F FltF) (f1 f2 : X -> R),
   PMmodels D t1 f1 -> PMmodels D t2 f2 -> PMmodels D (PMmul t1 t2) (fun x=> (f1 x) * (f2 x)).
 Proof.
- intros t1 t2 f1 f2 H1 H2.
+  intros t1 t2 f1 f2 H1 H2.
 
- apply PMmodels_extensional with (f1:=fun x=>
+  apply PMmodels_extensional with (f1:=fun x=>
                (Pax_eval t1.(polynomial) x)*(Pax_eval t2.(polynomial) x) +
                 ( (Pdifference t1.(polynomial) f1 x)*(Pax_eval t2.(polynomial) x) +
                  (Pdifference t2.(polynomial) f2 x)*(Pax_eval t1.(polynomial) x) +
                    (Pdifference t1.(polynomial) f1 x)*(Pdifference t2.(polynomial) f2 x) ) ).
- 2:intros x Hx; unfold Pdifference; ring.
- unfold PMmul.
- apply PMadd_correct.
+  2:intros x Hx; unfold Pdifference; ring.
+  unfold PMmul.
+  apply (@PMadd_correct I ltbI OrderI lt_eq_lt_decI).
   apply Pmul_correct.
   apply (@Pscale_norm_error t1 t2 f1 f2 H1 H2).
 Qed.

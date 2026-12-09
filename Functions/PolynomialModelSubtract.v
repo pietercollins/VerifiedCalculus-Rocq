@@ -34,13 +34,17 @@ Section Polynomial_Model_Subtract.
 
 Open Scope R_scope.
 
-Context `{I : Type} `{ltI : Relation I}.
-Context `{F : Type} `{FltF : Float F}.
+Context `{I : Type}.
+Context `{ltbI : I -> I -> bool }.
+Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
+Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
 Context `{X : Type} `{phi : I -> X -> R}.
+Context `{F : Type} `{FltF : Float F}.
 Context `{D : Ensemble X}.
 
+Definition ltI :=  fun i1 i2 => ltbI i1 i2 = true.
 
-Fixpoint Pnegate (p : Polynomial phi F) : Polynomial phi F :=
+Fixpoint Pnegate (p : Polynomial ltbI phi F) : Polynomial ltbI phi F :=
   match p with
   | nil => nil
   | (i0,c0) :: p1 => (i0, F.neg c0) :: (Pnegate p1)
@@ -82,7 +86,7 @@ Proof.
 Qed.
 
 
-Definition PMneg (t : @PolynomialModel I X phi F FltF) : PolynomialModel :=
+Definition PMneg (t : @PolynomialModel I X ltbI phi F FltF) : PolynomialModel :=
   {| polynomial := Pnegate t.(polynomial);
      error := t.(error) |}.
 
@@ -111,23 +115,23 @@ Proof.
       by (rewrite -> Hf1; rewrite -> F.neg_exact_spec; field).
       apply IHp1; [|exact Hx].
       intros x' Hx'.
-      replace (Pax_eval p1 x' - f1 x') with (F.injR (snd (m0, c0)) * phi (fst (m0, c0)) x' + @Pax_eval I  F FltF X phi p1 x' - f x').
+      replace (Pax_eval p1 x' - f1 x') with (F.injR (snd (m0, c0)) * phi (fst (m0, c0)) x' + @Pax_eval I ltbI X phi F FltF p1 x' - f x').
       apply H; exact Hx'.
       unfold f1; simpl; field.
 Qed.
 
 
 
-Definition PMsub (t1 t2 : @PolynomialModel I X phi F FltF) := @PMadd F FltF I ltI X phi t1 (PMneg t2).
+Definition PMsub (t1 t2 : @PolynomialModel I X ltbI phi F FltF) := PMadd t1 (PMneg t2).
 
 Theorem PMsub_correct : forall t1 t2 f1 f2,
   PMmodels D t1 f1 -> PMmodels D t2 f2 -> PMmodels D (PMsub t1 t2) (fun x => f1 x - f2 x).
 Proof.
   intros t1 t2 f1 f2 H1 H2.
   unfold PMsub, Rminus.
-  apply PMadd_correct. exact H1.
-  set ( f2s := fun x => - f2 x ).
-  apply PMneg_correct. exact H2.
+  apply (@PMadd_correct I ltbI OrderI lt_eq_lt_decI). 
+  - exact H1.
+  - apply PMneg_correct. exact H2.
 Qed.
 
 

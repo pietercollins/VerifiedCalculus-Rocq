@@ -38,17 +38,26 @@ From Stdlib Require Import Lra.
 
 Section Polynomial_Model_Scale.
 
-Context `{I : Type} `{ltI : Relation I}.
-Context `{F : Type} `{FltF : Float F}.
+
+Context `{I : Type}.
+Context `{ltbI : I -> I -> bool }.
+Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
+Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
 Context `{X : Type} `{phi : I -> X -> R}.
+Context `{F : Type} `{FltF : Float F}.
 Context `{D : Ensemble X}.
 
-Definition IPax_eval := @Pax_eval I F FltF X phi.
+
+Definition ltI :=  fun i1 i2 => ltbI i1 i2 = true.
+Definition Iis_sorted_fst := @is_sorted_fst I F ltI.
+Definition IPax_eval := @Pax_eval I ltbI X phi F FltF.
+Definition IPMmodels := @PMmodels I ltbI X phi F FltF.
+Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
 
 Open Scope R_scope.
 
 
-Fixpoint Pscal c p : Polynomial phi F :=
+Fixpoint Pscal c p : Polynomial ltbI phi F :=
   match p with
   | nil => nil
   | fn :: p' => ( fst fn , F.mul_near c (snd fn)) :: Pscal c p'
@@ -86,14 +95,14 @@ Qed.
 Definition Pscal_error c : list (I * F) -> F :=
   fold_right (fun nf=> F.add_up (F.div2_up (F.sub_up (F.mul_up c (snd nf)) (F.mul_down c (snd nf))))) F.null.
 
-Definition PMscal_error (c : F) (t : @PolynomialModel I X phi F FltF) : F :=
+Definition PMscal_error (c : F) (t : @PolynomialModel I X ltbI phi F FltF) : F :=
   F.add_up (F.mul_up (F.abs_exact c) t.(error)) (Pscal_error c t.(polynomial)).
 
-Definition PMscal (c:F) (t : @PolynomialModel I X phi F FltF) : @PolynomialModel I X phi F FltF :=
+Definition PMscal (c:F) (t : @PolynomialModel I X ltbI phi F FltF) : @PolynomialModel I X ltbI phi F FltF :=
   {| polynomial := Pscal c t.(polynomial);
      error := PMscal_error c t |}.
 
-Lemma Pscal_error_nonneg : forall c (p : Polynomial phi F), 0<= F.injR (Pscal_error c p).
+Lemma Pscal_error_nonneg : forall c (p : Polynomial ltbI phi F), 0<= F.injR (Pscal_error c p).
 Proof.
  intros c p; induction p; simpl in *.
   simpl; rewrite -> F.null_spec; auto with real.
@@ -114,7 +123,7 @@ Proof.
      - apply IHp; assumption.
 Qed.
 
-Lemma Pscal_error_correct : forall c (p :Polynomial phi F) x, x ∈ D ->
+Lemma Pscal_error_correct : forall c (p :Polynomial ltbI phi F) x, x ∈ D ->
    Rabs ((F.injR c)*Pax_eval p x - Pax_eval (Pscal c p) x) <=
         F.injR (Pscal_error c p).
 Proof.

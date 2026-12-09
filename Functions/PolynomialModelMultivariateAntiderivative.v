@@ -48,7 +48,7 @@ Import MultiIndex.
 
 Lemma multinomial_cons : forall {n} (a : Wrd (S n) N) (x : Vec (S n) R),
   let i := ord 0 (Nat.lt_0_succ n) in 
-    multinomial a x = powN (x i) (a i) * multinomial (shft a) (shft x).
+    multinomial a x = RpowN (x i) (a i) * multinomial (shft a) (shft x).
 Proof. intros; trivial. Qed.
 
 Lemma multinomial_extensional {n : nat} : forall (a1 a2 : Wrd n N) (x1 x2 : Vec n R),
@@ -69,9 +69,9 @@ Proof.
     destruct j as [j pj].
     destruct j. 
     -- set (i0 := ord 0 (Nat.lt_0_succ n)).
-       assert (powN (x i0) (a i0) = 0). {  
+       assert (RpowN (x i0) (a i0) = 0). {  
          replace (x i0) with 0; [|rewrite <- Hx; now apply wrd_at_eq].
-         apply powN_0.
+         apply RpowN_0.
          replace (a i0) with (a {| val := 0; val_lt := pj |}) by now apply wrd_at_eq.
          exact Ha. }
        simpl. rewrite -> H. now apply Rmult_0_l. 
@@ -135,14 +135,14 @@ Qed.
 
 Lemma multinomial_missing_remove {n : nat} (j : Ordinal n) : 
   forall (a : Wrd n N) (x : Wrd n R),
-    multinomial_missing (remove a j) (remove x j) * powN (x j) (a j) = multinomial a x.
+    multinomial_missing (remove a j) (remove x j) * RpowN (x j) (a j) = multinomial a x.
 Proof.
 Admitted.
 
 (*
 Lemma multinomial_inject_missing {n : nat} (j : Ordinal n) : 
   forall (a : Missing n j N) (aj : N) (x : Missing n j R) (xj : R), 
-    multinomial_missing a x * powN xj aj = multinomial (inject a aj) (inject x xj).
+    multinomial_missing a x * RpowN xj aj = multinomial (inject a aj) (inject x xj).
 Proof.
 Admitted.
 
@@ -153,7 +153,7 @@ Theorem multinomial_antiderivative_term {n} (j : Ordinal n) :
 Proof.
   intros a aj x xj.
   rewrite <- (multinomial_inject_missing j).
-  apply (derivable_pt_lim_ext (fun t => multinomial_missing a x * ((powN t (N.succ aj)) / NtoR (N.succ aj)))). {
+  apply (derivable_pt_lim_ext (fun t => multinomial_missing a x * ((RpowN t (N.succ aj)) / NtoR (N.succ aj)))). {
     intro t. rewrite -> Rmult_div_assoc. now rewrite <- (multinomial_inject_missing j). }
   apply derivable_pt_lim_scal.
   now apply derivable_pt_lim_powN_div.
@@ -164,7 +164,7 @@ Definition MIsucc {n} (a : Wrd n N) (j : Ordinal n) :=
   fun (k : Ordinal n) =>
     match Nat.eq_dec j k with | left _ => N.succ (a k) | right _ => a k end.
 Lemma MIsucc_lt_mono {n} (a1 a2 : Wrd n N) (j : Ordinal n) :
-  a1 < a2 <-> (MIsucc a1 j) < (MIsucc a2 j) .
+  a1 <? a2 = true <-> (MIsucc a1 j) <? (MIsucc a2 j) = true.
 Proof. Admitted.
 
 
@@ -173,7 +173,8 @@ Infix "∈" := element (at level 70, no associativity).
 
 Context `{n : nat}.
 Definition I := MultiIndex n.
-Abbreviation ltI := lexicographic_less.
+Abbreviation ltbI := lexicographic_less.
+Definition ltI := fun (i1 i2 : I) => ltbI i1 i2 = true.
 
 Context `{F : Type} `{FltF : Float F}.
 
@@ -185,6 +186,13 @@ Abbreviation Rn := X.
 
 Lemma unit_dom : forall (a : I) (x : X), (x ∈ D) -> (Rabs (phi a x) <= 1)%R. 
 Proof. Admitted.
+
+Open Scope I_scope.
+Infix "<?" := lexicographic_less.
+Infix "<" := (fun (i1 i2 : I) => lexicographic_less i1 i2 = true).
+Infix "+" := add.
+Close Scope I_scope.
+Delimit Scope I_scope with I.
 
 Fixpoint RnPeval (p : RnPolynomial) (x : Rn) : R :=
   match p with
@@ -269,6 +277,9 @@ Proof.
 Admitted.
 *)
 
+Definition partial_derivable_pt_lim {n : nat} (If : Vec n R -> R) (j : Ordinal n) (x : Vec n R) (l : R) := 
+  derivable_pt_lim (fun t => If (replace x j t)) (x j) l.
+
 Definition is_antiderivative_at (If f : Rn -> R) (j : Ordinal n) (x : Wrd n R) :=
   derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x) .
 
@@ -291,8 +302,8 @@ Proof.
     -- simpl.
        apply derivable_pt_lim_scal.
        replace (phi a x) with
-         (multinomial_missing (remove a j) (remove x j) * (NtoR (N.succ (a j)) * (powN (x j) (a j))) / (NtoR (N.succ (a j)))).
-       apply ( derivable_pt_lim_ext (fun t => multinomial_missing (remove a j) (remove x j) * (powN t (N.succ (a j)) / NtoR (N.succ (a j)))) ). {
+         (multinomial_missing (remove a j) (remove x j) * (NtoR (N.succ (a j)) * (RpowN (x j) (a j))) / (NtoR (N.succ (a j)))).
+       apply ( derivable_pt_lim_ext (fun t => multinomial_missing (remove a j) (remove x j) * (RpowN t (N.succ (a j)) / NtoR (N.succ (a j)))) ). {
          intro t. rewrite <- (multinomial_missing_remove j). rewrite -> Rmult_div_assoc. f_equal. f_equal.
          - destruct j as [j pj].
            unfold remove, MIsucc.
@@ -319,7 +330,7 @@ Proof.
 Qed.
 
 
-Fixpoint FnPantiderivative (p : Polynomial phi F) (j : Ordinal n) : Polynomial phi F :=
+Fixpoint FnPantiderivative (p : Polynomial ltbI phi F) (j : Ordinal n) : Polynomial ltbI phi F :=
   match p with
   | nil => nil
   | (a0,c0) :: p1 => ( MIsucc a0 j , F.div near c0 (F.of_N (N.succ (a0 j))) ) :: FnPantiderivative p1 j
@@ -416,28 +427,28 @@ Proof.
     now rewrite -> F.ninjr_spec. 
 Qed.
 
-Definition FnPantiderivative_error : Polynomial phi F -> Ordinal n -> F :=
+Definition FnPantiderivative_error : Polynomial ltbI phi F -> Ordinal n -> F :=
   fun p j => (fold_right ( fun t => F.add_up (div_err_up (snd t) (F.of_N (N.succ ((fst t) j)))) ) F.null p) .
 
-Lemma FnPantiderivative_error_cons : forall a c (p : Polynomial phi F) j, 
+Lemma FnPantiderivative_error_cons : forall a c (p : Polynomial ltbI phi F) j, 
   FnPantiderivative_error ((a,c)::p) j = F.add_up (div_err_up c (F.of_N (N.succ (a j)))) (FnPantiderivative_error p j).
 Proof. reflexivity. Qed.
 
 
-Fixpoint FnPinjRnP (p : Polynomial phi F) : Polynomial phi R :=
+Fixpoint FnPinjRnP (p : Polynomial ltbI phi F) : Polynomial ltbI phi R :=
   match p with
   | nil => nil
   | t::p => (fst t, F.injR (snd t)) :: (FnPinjRnP p)
   end.
 
-Lemma PinjR_cons: forall a (p : Polynomial phi F), FnPinjRnP (a::p) =  (fst a, F.injR (snd a)) :: (FnPinjRnP p).
+Lemma PinjR_cons: forall a (p : Polynomial ltbI phi F), FnPinjRnP (a::p) =  (fst a, F.injR (snd a)) :: (FnPinjRnP p).
 Proof. reflexivity. Qed.
-Lemma PinjR_cons_pair : forall a c (p : Polynomial phi F), FnPinjRnP ((a,c)::p) =  (a, F.injR c) :: (FnPinjRnP p).
+Lemma PinjR_cons_pair : forall a c (p : Polynomial ltbI phi F), FnPinjRnP ((a,c)::p) =  (a, F.injR c) :: (FnPinjRnP p).
 Proof. reflexivity. Qed.
 
 Open Scope R_scope.
 
-Lemma FnPantiderivative_error_correct : forall (p : Polynomial phi F) (j : Ordinal n) (x : Rn), x ∈ D ->
+Lemma FnPantiderivative_error_correct : forall (p : Polynomial ltbI phi F) (j : Ordinal n) (x : Rn), x ∈ D ->
   Rdist (Pax_eval (FnPantiderivative p j) x) (RnPeval (RnPantiderivative (FnPinjRnP p) j) x) <= F.injR (FnPantiderivative_error p j).
 Proof.
   intros p j x Hx. induction p.
@@ -469,10 +480,10 @@ Proof.
     -- apply Rge_le. now apply F.add_up_spec.
 Qed.
 
-Definition PMantiderivative_error (t : @PolynomialModel I Rn phi F FltF) (j : Ordinal n) : F :=
+Definition PMantiderivative_error (t : @PolynomialModel I Rn ltbI phi F FltF) (j : Ordinal n) : F :=
   F.add_up (t.(error)) (FnPantiderivative_error t.(polynomial) j).
 
-Definition PMantiderivative (t : @PolynomialModel I Rn phi F FltF) (j : Ordinal n) : @PolynomialModel I Rn phi F FltF :=
+Definition PMantiderivative (t : @PolynomialModel I Rn ltbI phi F FltF) (j : Ordinal n) : @PolynomialModel I Rn ltbI phi F FltF :=
   {| polynomial := FnPantiderivative t.(polynomial) j;
      error := PMantiderivative_error t j |}.
 
@@ -482,11 +493,11 @@ Proof.
   rewrite -> Pax_eval_cons, PinjR_cons, RnPeval_cons. now rewrite -> IHp.
 Qed.
 
-Fail Lemma MVT_bounds_gt : forall f df e x (Hx0 : 0 < x), 
+Lemma MVT_bounds_gt' : forall f df e x (Hx0 : 0 < x), 
   f 0 = 0 -> (forall y, 0 <= y <= x -> derivable_pt_lim f y (df y)) ->
     (forall y, 0 <= y <= x -> Rabs (df y) <= e) -> Rabs (f x) <= (Rabs x) * e. 
-(*
 Proof.
+(*
   intros f df e x Hx0 Hf0 Hdf He.
   assert (forall y, 0 <= y <= x -> derivable_pt f y) as Pdf'. {
     intros y Hy. exact (derivable_pt_of_lim f y (df y) (Hdf y Hy)). }
@@ -501,8 +512,8 @@ Proof.
   exact (Rabs_pos x).
   apply He. exact (Rlt_le_rng Hcx).
   exact (Hdf c (Rlt_le_rng Hcx)). 
-Qed.
 *)
+Admitted.
 
 Lemma MVT_bounds' : forall f df e b, 
   (f 0 = 0) -> (forall y, - b <= y <= b -> derivable_pt_lim f y (df y)) ->
@@ -533,8 +544,8 @@ Qed.
 
 Lemma MVT_bounds : forall (f df : Rn -> R) (j : Ordinal n) (e : R) (b : R),
   (forall y, y j = 0 -> f y = 0) ->
-    (forall y, -b <= y j <= b -> is_antiderivative_at f df j y) ->
-      (forall y, -b <= y j <= b -> Rabs (df y) <= e) ->  
+    (forall y, Rabs (y j) <= b -> partial_derivable_pt_lim f j y (df y)) ->
+      (forall y, Rabs (y j) <= b -> Rabs (df y) <= e) ->  
          (forall x, -b <= x j <= b -> Rabs (f x) <= (Rabs (x j)) * e). 
 Proof.
 Admitted.
@@ -542,7 +553,7 @@ Admitted.
 
 Open Scope R_scope.
 
-Theorem PMantiderivative_correct : forall (t : @PolynomialModel I Rn phi F FltF) (If f : Rn -> R) (j : Ordinal n),
+Theorem PMantiderivative_correct : forall (t : @PolynomialModel I Rn ltbI phi F FltF) (If f : Rn -> R) (j : Ordinal n),
   (forall x, x j = 0 -> If x = 0) -> (is_antiderivative If f j) -> 
     PMmodels D t f -> PMmodels D (PMantiderivative t j) (If).
 Proof.
@@ -583,9 +594,9 @@ Proof.
   assert (forall x, x j = 0 -> If x = 0) as HIf0. { admit. }
   assert (forall x, x j = 0 -> Ig x = 0) as HIg0. { exact (RnPantiderivative_0 p j). }
   assert (forall x, x j = 0 -> Ih x = 0) as HIh0. { intros x' Hx'. unfold Ih. rewrite -> HIf0, HIg0. now rewrite -> Rminus_0_r. exact Hx'. exact Hx'. }
-  assert (forall y, -(1) <= y j <= 1 -> is_antiderivative_at Ih h j y) as HIh. {
+  assert (forall y, Rabs (y j) <= 1 -> is_antiderivative_at Ih h j y) as HIh. {
     intros y Hy. apply derivable_pt_lim_minus. apply HIp. apply HIf. }
-  assert (forall y, -(1) <= y j <= 1 -> Rabs (h y) <= e) as Hey. {
+  assert (forall y, Rabs (y j) <= 1 -> Rabs (h y) <= e) as Hey. {
     intros y Hy. unfold h, minus_fct. admit. }
   pose proof (MVT_bounds Ih h j e 1 HIh0 HIh Hey).
   unfold h, minus_fct in H.
