@@ -68,7 +68,8 @@ Functions/PolynomialModelScale.v
 Functions/PolynomialModelMonomialScale.v
 Functions/PolynomialModelMultiply.v
 Functions/PolynomialModelDivide.v
-Functions/PolynomialModelAntiderivative.v
+Functions/PolynomialModelUnivariateAntiderivative.v
+Functions/PolynomialModelMultivariateAntiderivative.v
 
 Sets/OpenCompactOvertSets.v
 
