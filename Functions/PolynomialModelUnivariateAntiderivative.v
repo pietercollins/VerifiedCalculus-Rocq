@@ -72,7 +72,6 @@ Proof.
   - unfold f. now apply Hm. 
 Qed.
 
-Search Rlt lt.
 
 Lemma NtoR_succ : forall n, NtoR (N.succ n) <> 0.
 Proof. intro n. unfold NtoR. rewrite -> N2Nat.inj_succ. apply Rgt_not_eq. apply lt_0_INR. now apply Nat.lt_0_succ. Qed.

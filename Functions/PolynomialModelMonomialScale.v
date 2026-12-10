@@ -94,7 +94,11 @@ Proof. intros a1 a2 k. apply N.add_comm. Qed.
 Definition shft {n : nat} {T : Type} (w : Wrd (S n) T) : Wrd n T :=
   fun k => w (ord_succ k).
 
-Lemma add_shift {n : nat} : forall (a1 a2 : MultiIndex (S n)) (k : Ordinal n),
+Lemma shft_at {n : nat} {T : Type} : forall (w : Wrd (S n) T) (k : Ordinal n),
+  shft w k = w (ord_succ k).
+Proof. trivial. Qed.
+
+Lemma add_shft {n : nat} : forall (a1 a2 : MultiIndex (S n)) (k : Ordinal n),
   (add (shft a1) (shft a2)) k = shft (add a1 a2) k.
 Proof. trivial. Qed.
 
