@@ -67,9 +67,6 @@ Proof.
   exact (proj1 (N.add_lt_mono_l _ _ _) Hbc).
 Qed.
 
-Infix "<" := lt.
-Infix "+" := add.
-
 Definition uniomial (n : N) : R -> R := 
   fun x => RpowN x n.
 
@@ -86,10 +83,6 @@ End Index.
 
 Module MultiIndex.
 
-Declare Scope MultiIndex_scope.
-Delimit Scope MultiIndex_scope with MI.
-Open Scope MultiIndex_scope.
-
 Definition MultiIndex (n : nat) := Vec n N.
 
 Definition add {n : nat} (a1 a2 : MultiIndex n) : MultiIndex n :=
@@ -105,37 +98,38 @@ Lemma add_shift {n : nat} : forall (a1 a2 : MultiIndex (S n)) (k : Ordinal n),
   (add (shft a1) (shft a2)) k = shft (add a1 a2) k.
 Proof. trivial. Qed.
 
-Fixpoint lexicographic_less {n : nat} : Wrd n N -> Wrd n N -> bool :=
+Fixpoint lexicographic_ltb {n : nat} : MultiIndex n ->  MultiIndex n -> bool :=
   match n with
   | O => fun _ _ => false
   | S n =>
       let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
-        fun a1 a2 => if (N.eqb (a1 i0) (a2 i0)) then @lexicographic_less n (shft a1) (shft a2) else (a1 i0 <? a2 i0)%N
+        fun a1 a2 => if (N.eqb (a1 i0) (a2 i0)) then @lexicographic_ltb n (shft a1) (shft a2) else (a1 i0 <? a2 i0)%N
   end.
 
-Lemma lexicographic_less_succ {n : nat} : forall (a1 a2 : Wrd (S n) N),
-  lexicographic_less a1 a2 = 
+Definition lexicographic_lt {n : nat} (a1 a2 : MultiIndex n) := lexicographic_ltb a1 a2 = true.
+
+Lemma lexicographic_ltb_succ {n : nat} : forall (a1 a2 : Wrd (S n) N),
+  lexicographic_ltb a1 a2 = 
     let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
-      if (N.eqb (a1 i0) (a2 i0)) then lexicographic_less (shft a1) (shft a2) else (a1 i0 <? a2 i0)%N.
+      if (N.eqb (a1 i0) (a2 i0)) then lexicographic_ltb (shft a1) (shft a2) else (a1 i0 <? a2 i0)%N.
 Proof. trivial. Qed.
 
-
-Lemma add_lexicographic_less_mono_l : forall {n : nat} (a1 b2 c2 : MultiIndex n),
-  lexicographic_less b2 c2 = true -> lexicographic_less (add a1 b2) (add a1 c2) = true.
+Lemma add_lexicographic_ltb_mono_l : forall {n : nat} (a1 b2 c2 : MultiIndex n),
+  lexicographic_ltb b2 c2 = true -> lexicographic_ltb (add a1 b2) (add a1 c2) = true.
 Proof.
-(*
   intro n.
   induction n.
   - simpl. tauto.
   - intros a b c Hbc.
-    rewrite -> lexicographic_less_succ.
+    rewrite -> lexicographic_ltb_succ.
+    simpl.
     set (i0 := ord 0 (Nat.lt_0_succ n)).
     assert ((add a b i0 =? add a c i0)%N = (b i0 =? c i0)%N) as H0. {
       apply Neqb_good.
       split. now apply Nplus_reg_l. intro H; unfold add; simpl; f_equal; exact H.
     }
     rewrite -> H0.
-    rewrite -> lexicographic_less_succ in Hbc.
+    rewrite -> lexicographic_ltb_succ in Hbc.
     remember (b i0 =? c i0)%N as p. apply eq_sym in Heqp. 
     destruct p.
     -- (* Case b0 = c0 *) 
@@ -143,16 +137,18 @@ Proof.
        apply IHn. exact Hbc.
     -- (* Case b0 <> c0 *) 
        simpl in Hbc, Heqp. unfold i0 in Heqp. rewrite -> Heqp in Hbc.
-       exact (proj1 (N.add_lt_mono_l _ _ _) Hbc).
-*)
-Admitted.
+       unfold add. rewrite -> N.ltb_lt. rewrite -> N.ltb_lt in Hbc. 
+       now apply N.add_lt_mono_l. 
+Qed.
 
-Open Scope I_scope.
-Infix "<?" := lexicographic_less.
-Infix "<" := (fun (i1 i2 : I) => lexicographic_less i1 i2 = true).
+Declare Scope MultiIndex_scope.
+Delimit Scope MultiIndex_scope with MI.
+Bind Scope MultiIndex_scope with MultiIndex.
+
+Open Scope MultiIndex_scope.
+Infix "<?" := lexicographic_ltb.
+Infix "<" := lexicographic_lt.
 Infix "+" := add.
-Close Scope I_scope.
-Delimit Scope I_scope with I.
 
 
 Fixpoint multinomial {n : nat} : (MultiIndex n) -> (Vec n R) -> R := 
@@ -206,25 +202,20 @@ End MultiIndex.
 
 Section Polynomial_Model_Monomial_Scale.
 
-Import MultiIndex.
-
-
-Context `{I : Type}.
-Context `{ltbI : I -> I -> bool }.
-Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
-Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
-Context `{addI : I -> I -> I}.
-Context `{X : Type} `{phi : I -> X -> R}.
+Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
+Abbreviation X := I.X.
+Abbreviation phi := I.phi.
+
 Context `{D : Ensemble X}.
+Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
+Axiom basis_add : forall (i1 i2 : I) (x : X), I.phi (I.add i1 i2) x = (I.phi i1 x) * (I.phi i2 x).
 
-Definition ltI :=  fun i1 i2 => ltbI i1 i2 = true.
-Axiom Iadd_lt_mono_l : forall (a1 b2 c2 :  I), ltI (addI a1 b2) (addI a1 c2) <-> ltI b2 c2.
-Axiom Iunit_basis : forall (i :  I) (x : X), (x ∈ D) -> Rabs (phi i x) <= 1.
-Axiom Ibasis_add : forall a1 a2 x, phi (addI a1 a2) x = (phi a1 x) * (phi a2 x).
+Open Scope I_scope.
 
-Infix "+" := addI.
-
+Infix "<" := I.lt.
+Infix "<?" := I.ltb.
+Infix "+" := I.add.
 
 
 (* Add a to each index of p *)
@@ -246,7 +237,7 @@ Proof.
 Qed.
 
 Lemma Pmonomial_scale_sorted : forall a p, 
-  is_sorted_fst ltI p -> is_sorted_fst ltI (Pmonomial_scale a p).
+  I.is_sorted_fst p -> I.is_sorted_fst (Pmonomial_scale a p).
 Proof.
  intros a;
  induction p as [|t0 [|t1 p2]].
@@ -256,20 +247,20 @@ Proof.
   intros H_a; constructor 2.
   (* a :: p *)
   intros H_aap.
-  assert (H_ap:is_sorted_fst ltI (t1 :: p2)); [apply is_sorted_fst_cons_inv with (fst t0,snd t0); rewrite <- (surjective_pairing); exact H_aap|].
+  assert (H_ap:I.is_sorted_fst (t1 :: p2)); [apply is_sorted_fst_cons_inv with (fst t0,snd t0); rewrite <- (surjective_pairing); exact H_aap|].
   rewrite Pmonomial_scale_cons.
   apply (is_sorted_fst_cons (a+(fst t0),snd t0) (Pmonomial_scale a (t1 :: p2))
                          (a+(fst t1),snd t1) ); trivial.
    2: inversion H_aap; injection H1; intros; subst t1; trivial; apply IHp; assumption.
    simpl.
-   apply Iadd_lt_mono_l. exact (is_sorted_fst_cons_lt _ _ _ H_aap).
+   apply I.add_lt_mono_l. exact (is_sorted_fst_cons_lt _ _ _ H_aap).
 Qed.
 
-Definition PMmonomial_scale (a : I) (t : @PolynomialModel I X ltbI phi F FltF) : @PolynomialModel I X ltbI phi F FltF :=
+Definition PMmonomial_scale (a : I) (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
  {| polynomial := Pmonomial_scale a t.(polynomial)
   ; error := t.(error) |}.
 
-Close Scope nat_scope.
+Close Scope I_scope.
 
 
 Open Scope R_scope.
@@ -277,7 +268,7 @@ Open Scope R_scope.
 
 
 Lemma Pmonomial_scale_ax_eval : forall (b : I) (p : list (I * F)) (x : X),
-               @Pax_eval I ltbI X phi F FltF (Pmonomial_scale b p) x = phi b x * @Pax_eval I ltbI X phi F FltF p x.
+               Pax_eval (Pmonomial_scale b p) x = phi b x * Pax_eval p x.
 Proof.
   intros b p x.
   induction p as [|(a0,c0) p1].
@@ -288,7 +279,7 @@ Proof.
     rewrite -> IHp1; clear IHp1.
     simpl.
     remember (Pax_eval p1 x) as p1x; clear Heqp1x.
-    rewrite -> Ibasis_add.
+    rewrite -> basis_add.
     ring.
 Qed.
 
@@ -308,7 +299,7 @@ Proof.
        rewrite (Rabs_pos_eq (F.injR (error t)) H_err_nonneg).
        stepr (1* (F.injR (error t))) by (simpl; ring).
        apply Rmult_le_compat_r; trivial.
-       exact (Iunit_basis _ _ Hx).
+       exact (unit_dom _ _ Hx).
   - destruct t as [p e]. simpl in *.
   set (p_x:= Pax_eval p x) in *.
   set (x_a_p_x:= Pax_eval (Pmonomial_scale a p) x).

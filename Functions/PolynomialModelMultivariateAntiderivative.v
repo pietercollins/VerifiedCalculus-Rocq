@@ -64,7 +64,7 @@ Qed.
 Lemma pow_multinomial_0 {n : nat } : forall (a : MultiIndex n) (x : Vec n R) j, (0 < a j)%N -> (x j = 0)%R -> (multinomial a x = 0)%R.
 Proof.
   induction n.
-  - intros a x j. destruct j. contradiction (Nat.nlt_0_r val).
+  - intros a x j. destruct j as [j pj]. contradiction (Nat.nlt_0_r j pj).
   - intros a x j Ha Hx. rewrite -> multinomial_succ.
     destruct j as [j pj].
     destruct j. 
@@ -171,25 +171,65 @@ Proof. Admitted.
 Definition element {X : Type} (x : X) (A : Ensemble X) := Ensembles.In X A x.
 Infix "∈" := element (at level 70, no associativity).
 
+
 Context `{n : nat}.
-Definition I := MultiIndex n.
-Abbreviation ltbI := lexicographic_less.
-Definition ltI := fun (i1 i2 : I) => ltbI i1 i2 = true.
+
+Local Lemma lex_lt_eq_lt_dec : forall (i1 i2 : MultiIndex n), {lexicographic_lt i1 i2} + {i1=i2} + {lexicographic_lt i2 i1}.
+Proof. Admitted.
+
+Local Lemma lex_ltb_lt_spec : forall (i1 i2 : MultiIndex n), lexicographic_ltb i1 i2 = true <-> lexicographic_lt i1 i2.
+Proof. tauto. Qed.
+
+Local Lemma lex_lt_irrefl : forall (i : MultiIndex n), ~ (lexicographic_lt i i).
+Proof. Admitted.
+
+Local Lemma lex_lt_trans : forall (i1 i2 i3 : MultiIndex n),
+  (lexicographic_lt i1 i2) -> (lexicographic_lt i2 i3) -> (lexicographic_lt i1 i3).
+Proof. Admitted.
+
+Local Lemma lex_add_lt_mono_l: forall (i1 i2 i3 : MultiIndex n),
+  (lexicographic_lt i1 i2) <-> (lexicographic_lt (i3+i1) (i3+i2)).
+Proof. Admitted.
+
+Definition Dn := fun (x : Vec n R) => forall k, Rabs (x k) <= 1.
+
+Lemma Rn_unit_dom : forall (a : MultiIndex n) (x : Vec n R), (x ∈ Dn) -> (Rabs (multinomial a x) <= 1)%R. 
+Proof. Admitted.
+
+Lemma Rn_basis_add : forall (a1 a2 : MultiIndex n) (x : Vec n R), multinomial (add a1 a2) x = multinomial a1 x * multinomial a2 x.
+Proof. Admitted.
+
+#[export]
+Instance BsNn : Basis (MultiIndex n)  := {
+  ltb := lexicographic_ltb;
+  lt := lexicographic_lt;
+  lt_eq_lt_dec := lex_lt_eq_lt_dec;
+  ltb_lt_spec := lex_ltb_lt_spec;
+  lt_irrefl := lex_lt_irrefl;
+  lt_trans := lex_lt_trans;
+  add := fun a1 a2 k => (a1 k + a2 k)%N;
+  add_lt_mono_l := lex_add_lt_mono_l;
+  X := Vec n R;
+  phi := fun a x => multinomial a x;
+  D := Dn;
+  unit_dom := Rn_unit_dom;
+  basis_add := Rn_basis_add;
+}.
 
 Context `{F : Type} `{FltF : Float F}.
 
-Definition X := Ordinal n -> R.
+Definition I := MultiIndex n.
+Definition X := Vec n R.
+
 Definition D (x : X) := forall k, Rabs (x k) <= 1.
 Definition phi := @multinomial n.
 Definition RnPolynomial := list (I * R).
 Abbreviation Rn := X.
 
-Lemma unit_dom : forall (a : I) (x : X), (x ∈ D) -> (Rabs (phi a x) <= 1)%R. 
-Proof. Admitted.
 
 Open Scope I_scope.
-Infix "<?" := lexicographic_less.
-Infix "<" := (fun (i1 i2 : I) => lexicographic_less i1 i2 = true).
+Infix "<?" := lexicographic_ltb.
+Infix "<" := lexicographic_lt.
 Infix "+" := add.
 Close Scope I_scope.
 Delimit Scope I_scope with I.
@@ -330,7 +370,7 @@ Proof.
 Qed.
 
 
-Fixpoint FnPantiderivative (p : Polynomial ltbI phi F) (j : Ordinal n) : Polynomial ltbI phi F :=
+Fixpoint FnPantiderivative (p : Polynomial BsNn FltF) (j : Ordinal n) : Polynomial BsNn FltF :=
   match p with
   | nil => nil
   | (a0,c0) :: p1 => ( MIsucc a0 j , F.div near c0 (F.of_N (N.succ (a0 j))) ) :: FnPantiderivative p1 j
@@ -347,7 +387,7 @@ Lemma Pantiderivative_cons_pair : forall a c p j,
   FnPantiderivative ((a,c)::p) j = ( MIsucc a j , F.div_near c (F.of_N (N.succ (a j))) ) :: FnPantiderivative p j.
 Proof. reflexivity. Qed.
 
-Lemma is_sorted_fst_cons_cons : forall (a0:I*F) a1 p2, is_sorted_fst ltI (a0::a1::p2) -> (fst a0 < fst a1)%I.
+Lemma is_sorted_fst_cons_cons : forall (a0:I*F) a1 p2, I.is_sorted_fst (a0::a1::p2) -> (fst a0 < fst a1)%I.
 Proof. 
   intros a0 a1 p2 Hs.
   remember (a0::a1::p2) as p.
@@ -356,10 +396,12 @@ Proof.
   - discriminate Heqp.
   - rename H0 into H01. injection Heqp. intros Hxs H0.
     rewrite -> Hxs in H. simpl in H. injection H; intro H1.
-    rewrite <- H0, -> H1. exact H01.
+    rewrite <- H0, -> H1. 
+    replace (fst x0 <? fst x1) with (I.ltb (fst x0) (fst x1)). 2: { reflexivity. } 
+    exact H01.
 Qed.
 
-Lemma Pantiderivative_sorted : forall p j, is_sorted_fst ltI p -> is_sorted_fst ltI (FnPantiderivative p j).
+Lemma Pantiderivative_sorted : forall p j, I.is_sorted_fst p -> I.is_sorted_fst (FnPantiderivative p j).
 Proof.
   induction p as [|(a0,c0) [|(a1,c1) p2]].
     (* nil *)
@@ -370,7 +412,7 @@ Proof.
   - intros j H2.
     assert ((a0 < a1)%I) as Ha01. {
       now apply (is_sorted_fst_cons_cons (a0,c0) (a1,c1) p2). }
-    assert (H_ap:is_sorted_fst ltI ((a1,c1) :: p2)). {
+    assert (H_ap:I.is_sorted_fst ((a1,c1) :: p2)). {
       apply is_sorted_fst_cons_inv with (a0,c0). exact H2. }
     rewrite FnPantiderivative_cons.
     remember (MIsucc a0 j , F.div near c0 (F.of_N (N.succ (a0 j)))) as b0.
@@ -383,7 +425,7 @@ Proof.
       apply (proj1 (MIsucc_lt_mono a0 a1 j)). exact Ha01.
     }
     simpl.
-    pose proof (@is_sorted_fst_cons I F ltI b0 (FnPantiderivative ((a1,c1)::p2) j) b1 Hhd Hb01 (IHp j H_ap)) as H.
+    pose proof (is_sorted_fst_cons b0 (FnPantiderivative ((a1,c1)::p2) j) b1 Hhd Hb01 (IHp j H_ap)) as H.
     rewrite -> Heqb0 in H.
     exact H. 
 Qed.
@@ -427,28 +469,28 @@ Proof.
     now rewrite -> F.ninjr_spec. 
 Qed.
 
-Definition FnPantiderivative_error : Polynomial ltbI phi F -> Ordinal n -> F :=
+Definition FnPantiderivative_error : Polynomial BsNn FltF -> Ordinal n -> F :=
   fun p j => (fold_right ( fun t => F.add_up (div_err_up (snd t) (F.of_N (N.succ ((fst t) j)))) ) F.null p) .
 
-Lemma FnPantiderivative_error_cons : forall a c (p : Polynomial ltbI phi F) j, 
+Lemma FnPantiderivative_error_cons : forall a c (p : Polynomial BsNn FltF) j, 
   FnPantiderivative_error ((a,c)::p) j = F.add_up (div_err_up c (F.of_N (N.succ (a j)))) (FnPantiderivative_error p j).
 Proof. reflexivity. Qed.
 
 
-Fixpoint FnPinjRnP (p : Polynomial ltbI phi F) : Polynomial ltbI phi R :=
+Fixpoint FnPinjRnP (p : Polynomial BsNn FltF) : list (MultiIndex n * R) :=
   match p with
   | nil => nil
   | t::p => (fst t, F.injR (snd t)) :: (FnPinjRnP p)
   end.
 
-Lemma PinjR_cons: forall a (p : Polynomial ltbI phi F), FnPinjRnP (a::p) =  (fst a, F.injR (snd a)) :: (FnPinjRnP p).
+Lemma PinjR_cons: forall a (p : Polynomial BsNn FltF), FnPinjRnP (a::p) =  (fst a, F.injR (snd a)) :: (FnPinjRnP p).
 Proof. reflexivity. Qed.
-Lemma PinjR_cons_pair : forall a c (p : Polynomial ltbI phi F), FnPinjRnP ((a,c)::p) =  (a, F.injR c) :: (FnPinjRnP p).
+Lemma PinjR_cons_pair : forall a c (p : Polynomial BsNn FltF), FnPinjRnP ((a,c)::p) =  (a, F.injR c) :: (FnPinjRnP p).
 Proof. reflexivity. Qed.
 
 Open Scope R_scope.
 
-Lemma FnPantiderivative_error_correct : forall (p : Polynomial ltbI phi F) (j : Ordinal n) (x : Rn), x ∈ D ->
+Lemma FnPantiderivative_error_correct : forall (p : Polynomial BsNn FltF) (j : Ordinal n) (x : Rn), x ∈ Dn ->
   Rdist (Pax_eval (FnPantiderivative p j) x) (RnPeval (RnPantiderivative (FnPinjRnP p) j) x) <= F.injR (FnPantiderivative_error p j).
 Proof.
   intros p j x Hx. induction p.
@@ -466,7 +508,7 @@ Proof.
        transitivity ( Rdist (F.injR (F.div_near c (F.of_N (N.succ (a j))))) (F.injR c / NtoR (N.succ (a j))) * 1).
        apply Rmult_le_compat_l.
        ---- apply Rge_le; now apply Rdist_pos.
-       ---- apply unit_dom. exact Hx.
+       ---- apply Rn_unit_dom. exact Hx.
        ---- rewrite -> Rmult_1_r. 
             assert (forall k : N, F.injR (F.of_N k) = NtoR k) as F_of_N_spec. {
               intro k. unfold F.of_N. rewrite -> F.ninjr_spec. reflexivity. } 
@@ -480,10 +522,10 @@ Proof.
     -- apply Rge_le. now apply F.add_up_spec.
 Qed.
 
-Definition PMantiderivative_error (t : @PolynomialModel I Rn ltbI phi F FltF) (j : Ordinal n) : F :=
+Definition PMantiderivative_error (t : PolynomialModel BsNn FltF) (j : Ordinal n) : F :=
   F.add_up (t.(error)) (FnPantiderivative_error t.(polynomial) j).
 
-Definition PMantiderivative (t : @PolynomialModel I Rn ltbI phi F FltF) (j : Ordinal n) : @PolynomialModel I Rn ltbI phi F FltF :=
+Definition PMantiderivative (t : PolynomialModel BsNn FltF) (j : Ordinal n) : PolynomialModel BsNn FltF :=
   {| polynomial := FnPantiderivative t.(polynomial) j;
      error := PMantiderivative_error t j |}.
 
@@ -553,7 +595,7 @@ Admitted.
 
 Open Scope R_scope.
 
-Theorem PMantiderivative_correct : forall (t : @PolynomialModel I Rn ltbI phi F FltF) (If f : Rn -> R) (j : Ordinal n),
+Theorem PMantiderivative_correct : forall (t : PolynomialModel BsNn FltF) (If f : Rn -> R) (j : Ordinal n),
   (forall x, x j = 0 -> If x = 0) -> (is_antiderivative If f j) -> 
     PMmodels D t f -> PMmodels D (PMantiderivative t j) (If).
 Proof.

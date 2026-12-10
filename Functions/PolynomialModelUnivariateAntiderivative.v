@@ -29,6 +29,7 @@ Require Import Numbers.Analysis.
 Require Export PolynomialModels.
 Require Export PolynomialModelMonomialScale.
 
+From Stdlib Require Import Ensembles.
 From Stdlib Require Import Recdef.
 From Stdlib Require Import NArith.
 From Stdlib Require Import Lia.
@@ -71,8 +72,10 @@ Proof.
   - unfold f. now apply Hm. 
 Qed.
 
+Search Rlt lt.
+
 Lemma NtoR_succ : forall n, NtoR (N.succ n) <> 0.
-Proof. Admitted.
+Proof. intro n. unfold NtoR. rewrite -> N2Nat.inj_succ. apply Rgt_not_eq. apply lt_0_INR. now apply Nat.lt_0_succ. Qed.
 
 Theorem derivable_pt_lim_powN_div :
   forall (x : R) (n : N), 
@@ -90,15 +93,18 @@ Proof.
   now apply derivable_pt_lim_powN.
 Qed.
 
-Definition I := N.
-Abbreviation ltbI := N.ltb.
-Abbreviation ltI := N.lt.
-
+Abbreviation I := N.
+Abbreviation BsI := BsN.
+Abbreviation X := I.X.
+Definition phi := fun n x => RpowN x n.
 Context `{F : Type} `{FltF : Float F}.
 
-Definition D (x : R) := Rabs x <= 1.
-Definition phi := fun (i : N) (x : R) => RpowN x i.
-Definition RPolynomial := list (N * R).
+Definition D : Ensemble X := fun x => Rabs x <= 1.
+
+Local Lemma unit_dom : forall {n : N} (x : X), x ∈ D -> Rabs (phi n x) <= 1.
+Proof. intros I x Hx. unfold phi. apply Rabs_pow_le_1. exact Hx. Qed.
+
+Definition RPolynomial := list (N*R).
 
 Fixpoint RPeval (p : RPolynomial) (x : R) : R :=
   match p with
@@ -160,7 +166,7 @@ Qed.
 
 
 
-Fixpoint FPantiderivative (p : Polynomial ltbI phi F) : Polynomial ltbI phi F :=
+Fixpoint FPantiderivative (p : Polynomial BsI FltF) : Polynomial BsI FltF :=
   match p with
   | nil => nil
   | (a0,c0) :: p1 => ( N.succ a0, F.div near c0 (F.of_N (N.succ a0)) ) :: FPantiderivative p1
@@ -177,7 +183,7 @@ Lemma FPantiderivative_cons_pair : forall a0 c0 p1,
   FPantiderivative ((a0,c0)::p1) = ( N.succ a0 , F.div_near c0 (F.of_N (N.succ a0)) ) :: FPantiderivative p1.
 Proof. reflexivity. Qed.
 
-Lemma is_sorted_fst_initial : forall (t0 : I * F) t1 p2, is_sorted_fst ltI (t0::t1::p2) -> (fst t0 < fst t1)%N.
+Lemma is_sorted_fst_initial : forall (t0 : I * F) t1 p2, I.is_sorted_fst (t0::t1::p2) -> (fst t0 < fst t1)%N.
 Proof. 
   intros a0 a1 p2 Hs.
   remember (a0::a1::p2) as p.
@@ -189,7 +195,7 @@ Proof.
     rewrite <- H0, -> H1. exact H01.
 Qed.
 
-Lemma Pantiderivative_sorted : forall (p : Polynomial ltbI phi F), is_sorted_fst ltI p -> is_sorted_fst ltI (FPantiderivative p).
+Lemma Pantiderivative_sorted : forall (p : Polynomial BsI FltF), I.is_sorted_fst p -> I.is_sorted_fst (FPantiderivative p).
 Proof.
   induction p as [|a0 [|a1 p]].
   - (* nil *)
@@ -200,7 +206,7 @@ Proof.
   - intros H_aap.
     assert ((fst a0 < fst a1)%N) as Ha01. 
       now apply (is_sorted_fst_initial a0 a1 p).
-    assert (H_ap:is_sorted_fst ltI (a1 :: p)); 
+    assert (H_ap:I.is_sorted_fst (a1 :: p)); 
       [apply is_sorted_fst_cons_inv with (fst a0, snd a0); rewrite <- (surjective_pairing); exact H_aap|].
     rewrite FPantiderivative_cons.
     remember (N.succ (fst a0), F.div near (snd a0) (F.of_N (N.succ (fst a0)))) as b0.
@@ -211,7 +217,7 @@ Proof.
       replace (fst b0) with (N.succ (fst a0)) by now rewrite -> Heqb0.
       replace (fst b1) with (N.succ (fst a1)) by now rewrite -> Heqb1.
       apply (proj1 (N.succ_lt_mono (fst a0) (fst a1))). exact Ha01. }
-    pose proof (@is_sorted_fst_cons I F ltI b0 (FPantiderivative (a1::p)) b1 Hhd Hb01 (IHp H_ap)) as H.
+    pose proof (is_sorted_fst_cons b0 (FPantiderivative (a1::p)) b1 Hhd Hb01 (IHp H_ap)) as H.
     exact H. 
 Qed.
 
@@ -254,27 +260,27 @@ Proof.
     now rewrite -> F.ninjr_spec. 
 Qed.
 
-Definition Pantiderivative_error : Polynomial ltbI phi F -> F :=
+Definition Pantiderivative_error : Polynomial BsI FltF -> F :=
   fold_right ( fun nf => F.add_up (div_err_up (snd nf) (F.of_N (N.succ (fst nf)))) ) F.null.
 
-Lemma Pantiderivative_error_cons  : forall a c (p : Polynomial ltbI phi F), 
+Lemma Pantiderivative_error_cons  : forall a c (p : Polynomial BsI FltF), 
   Pantiderivative_error ((a,c)::p) = F.add_up (div_err_up c (F.of_N (N.succ a))) (Pantiderivative_error p).
 Proof. reflexivity. Qed.
 
 
-Fixpoint PinjR (p : Polynomial ltbI phi F) : RPolynomial :=
+Fixpoint PinjR (p : Polynomial BsI FltF) : RPolynomial :=
   match p with
   | nil => nil
   | a::p => (fst a, F.injR (snd a)) :: (PinjR p)
   end.
 
-Lemma PinjR_cons: forall a (p : Polynomial ltbI phi F), PinjR (a::p) =  (fst a, F.injR (snd a)) :: (PinjR p).
+Lemma PinjR_cons: forall a (p : Polynomial BsI FltF), PinjR (a::p) =  (fst a, F.injR (snd a)) :: (PinjR p).
 Proof. reflexivity. Qed.
-Lemma PinjR_cons_pair : forall a c (p : Polynomial ltbI phi F), PinjR ((a,c)::p) =  (a, F.injR c) :: (PinjR p).
+Lemma PinjR_cons_pair : forall a c (p : Polynomial BsI FltF), PinjR ((a,c)::p) =  (a, F.injR c) :: (PinjR p).
 Proof. reflexivity. Qed.
 
 
-Lemma FPantiderivative_error_correct : forall (p : Polynomial ltbI phi F) (x : R), Rabs x <= 1 ->
+Lemma FPantiderivative_error_correct : forall (p : Polynomial BsI FltF) (x : R), Rabs x <= 1 ->
   Rdist (Pax_eval (FPantiderivative p) x) (RPeval (RPantiderivative (PinjR p)) x) <= F.injR (Pantiderivative_error p).
 Proof.
   intros p x Hx. induction p.
@@ -292,7 +298,7 @@ Proof.
        transitivity ( Rdist (F.injR (F.div_near c (F.of_N (N.succ a)))) (F.injR c / NtoR (N.succ a)) * 1).
        apply Rmult_le_compat_l.
        ---- apply Rge_le; now apply Rdist_pos.
-       ---- apply Rabs_pow_le_1. exact Hx.
+       ---- unfold phi. apply Rabs_pow_le_1. exact Hx.
        ---- rewrite -> Rmult_1_r. 
             unfold NtoR. rewrite <- F.ninjr_spec.
             replace (NtoR (N.succ a)) with (F.injR (F.of_nat (N.to_nat (N.succ a)))).
@@ -308,7 +314,11 @@ Qed.
 Definition PMantiderivative_error t : F :=
   F.add_up (t.(error)) (Pantiderivative_error t.(polynomial)).
 
-Definition PMantiderivative (t : @PolynomialModel I R ltbI phi F FltF) : @PolynomialModel I R ltbI phi F FltF :=
+Definition PM1antiderivative (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
+  {| polynomial := FPantiderivative t.(polynomial);
+     error := PMantiderivative_error t |}.
+
+Definition PMantiderivative (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
   {| polynomial := FPantiderivative t.(polynomial);
      error := PMantiderivative_error t |}.
 
@@ -365,7 +375,7 @@ Proof.
     exact H.
 Qed.
 
-Theorem PMantiderivative_correct : forall (t : @PolynomialModel I R ltbI phi F FltF) (f df : R -> R),
+Theorem PMantiderivative_correct : forall (t : PolynomialModel BsI FltF) (f df : R -> R),
   f 0 = 0 -> (forall x, derivable_pt_lim f x (df x)) -> 
     PMmodels D t df -> PMmodels D (PMantiderivative t) (f).
 Proof.

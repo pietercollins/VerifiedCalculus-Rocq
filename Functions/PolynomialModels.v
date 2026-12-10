@@ -75,48 +75,87 @@ Qed.
 Definition element {X : Type} (x : X) (A : Ensemble X) := Ensembles.In X A x.
 Infix "∈" := element (at level 70, no associativity).
 
+Module I.
 
-Definition Polynomial {I X : Type} {ltbI : I -> I -> bool} { phi : I -> X -> R } {F : Type} := list (I*F).
-Arguments Polynomial {I X} (ltbI) (phi) (F).
+Class Basis (I : Type) := { 
+  ltb : I -> I -> bool;
+  lt : I -> I -> Prop;
+  le : I -> I -> Prop := fun i1 i2 => lt i1 i2 \/ eq i1 i2; 
+  lt_irrefl : forall (i : I), lt i i -> False;
+  lt_trans : forall (i1 i2 i3 : I), lt i1 i2 -> lt i2 i3 -> lt i1 i3;
+  lt_eq_lt_dec : forall i1 i2, {lt i1 i2} + {eq i1 i2} + {lt i2 i1};
+  ltb_lt_spec : forall i1 i2, ltb i1 i2 = true <-> lt i1 i2; 
+  add : I -> I -> I;
+  add_lt_mono_l : forall j1 j2 i, lt j1 j2 <-> lt (add i j1) (add i j2);
+  X : Type;
+  phi : I -> X -> R;
+  D : Ensemble X;
+  unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R;
+  basis_add : forall (i1 i2 : I) (x : X), phi (add i1 i2) x = (phi i1 x) * (phi i2 x);
+}.
+Section IBasis_section.
 
+Context `{I : Type} `{BsI : Basis I}.
+
+Lemma ltb_nlt_spec  : forall i1 i2 : I, ltb i1 i2 = false <-> ~(lt i1 i2).
+Proof. intros i1 i2. split. 
+  intros Hf Hlt. apply ltb_lt_spec in Hlt. rewrite -> Hlt in Hf. discriminate Hf.
+  intro Hnlt. remember (ltb i1 i2) as b. apply eq_sym in Heqb. rewrite <- Heqb. destruct b. apply ltb_lt_spec in Heqb. contradiction. exact Heqb. 
+Qed.
+Lemma lt_asymm  : forall i1 i2 : I, lt i1 i2 -> ~ lt i2 i1.
+Proof. intros i1 i2 H12 H21. apply (lt_irrefl i1). exact (lt_trans i1 i2 i1 H12 H21). Qed.
+Lemma lt_le_incl  : forall i1 i2 : I, lt i1 i2 -> le i1 i2.
+Proof. intros i1 i2 H. unfold le. left. exact H. Qed.
+Lemma eq_le_incl : forall i1 i2, i1 = i2 -> le i1 i2.
+Proof. intros i1 i2 H. unfold le. right. exact H. Qed.
+Lemma lt_le_trans : forall i1 i2 i3, lt i1 i2 -> le i2 i3 -> lt i1 i3.
+Proof. intros i1 i2 i3 H12 H23. destruct H23 as [H23|H23]. now apply (lt_trans _ i2). now rewrite <- H23. Qed.
+Lemma le_trans : forall i1 i2 i3, le i1 i2 -> le i2 i3 -> le i1 i3.
+Proof. intros i1 i2 i3 H12 H23. destruct H12 as [H12|H12]; destruct H23 as [H23|H23]. 
+  left; now apply (lt_trans _ i2). left; now rewrite <- H23. left; now rewrite -> H12. right; now apply (eq_trans H12 H23). Qed.
+Definition is_sorted_fst {C} := @PolynomialModels.is_sorted_fst I C lt.
+End IBasis_section.
+
+Open Scope I_scope.
+Infix "<" := lt.
+Infix "<?" := ltb.
+Infix "<=" := le.
+Close Scope I_scope.
+
+Bind Scope I_scope with Basis.
+
+End I.
+
+Abbreviation Basis := I.Basis.
+
+
+Definition Polynomial {I F : Type} {BsI : Basis I} {FltF : Float F} := list (I*F).
+Arguments Polynomial {I F} (BsI FltF).
+
+Record PolynomialModel {I F : Type} {BsI : Basis I} {FltF : Float F} :=
+  { polynomial : Polynomial BsI FltF; error: F; }.
+Arguments PolynomialModel {I F} (BsI FltF).
+
+Arguments Build_PolynomialModel {I F} (BsI FltF).
 
 Section Polynomial_Models.
 
-Record PolynomialModel {I X : Type} {ltbI : I -> I -> bool} { phi : I -> X -> R } {F : Type} {FltF : Float F} :=
-  { polynomial : Polynomial ltbI phi F; error: F; }.
-Arguments PolynomialModel {I X} (ltbI) (phi) (F) {FltF}.
-
-
-Context `{I : Type}.
-Context `{ltbI : I -> I -> bool }.
-Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
-Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
-Context `{X : Type} `{phi : I -> X -> R}.
+Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
+Abbreviation X := I.X.
+Abbreviation phi := I.phi.
 
-Definition ltI :=  fun i1 i2 => ltbI i1 i2 = true.
-
-Open Scope I_scope.
-Infix "<" := ltI.
-Infix "<?" := ltbI.
-Definition leI i1 i2 := ltI i1 i2 \/ i1=i2. 
-Infix "<=" := leI.
-Close Scope I_scope.
-
-Bind Scope I_scope with I.
-
-
-Fixpoint Pax_eval (p : Polynomial ltbI phi F) (x : X) : R :=
+Fixpoint Pax_eval (p : Polynomial BsI FltF) (x : X) : R :=
   match p with
   | nil => 0
-  | t0 :: p1 =>  (F.injR (snd t0) * (phi (fst t0) x)) + Pax_eval p1 x
+  | t0 :: p1 =>  (F.injR (snd t0) * (I.phi (fst t0) x)) + Pax_eval p1 x
   end.
 
 Definition PMmodels 
-    (D : Ensemble X) (t:PolynomialModel ltbI phi F) (f:X->R) := 
+    (D : Ensemble X) (t : PolynomialModel BsI FltF) (f : X -> R) := 
   forall x, x ∈ D -> (Rabs ((Pax_eval t.(polynomial) x) - f(x)) <= F.injR (t.(error)))%R .
 
-Definition Ptail (p : Polynomial ltbI phi F) : Polynomial ltbI phi F :=
+Definition Ptail (p : Polynomial BsI FltF) : Polynomial BsI FltF :=
   tail p.
 
 Lemma Pax_eval_nil : forall x,
@@ -128,7 +167,7 @@ Lemma Pax_eval_cons: forall t0 p1 x,
 Proof. trivial. Qed.
 
 (* Polynomial norm : || p || = \sum_u |a_i| *)
-Function Pnorm (p : Polynomial ltbI phi F) : F :=
+Function Pnorm (p : Polynomial BsI FltF) : F :=
   match p with
   | nil  => F.null
   | t0 :: p1 => F.add_up (F.abs_exact (snd t0)) (Pnorm p1)
@@ -170,26 +209,23 @@ Context `{D : Ensemble X}.
 Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
 Axiom unit_dom_inhabited : exists x, x ∈ D.
 
-
-
 Axiom Izero : I.
 Axiom phi0_unit : forall x, phi Izero x = 1.
 
 Context `{n : nat}.
 Axiom Bphi : I -> ( (Ordinal n) -> @Bounds F FltF ) -> @Bounds F FltF.
 Axiom Bmodels : ( (Ordinal n) -> @Bounds F FltF ) -> X -> Prop.
-
 Axiom Bphi_correct : forall i x y, Bmodels x y -> Bnds.models (Bphi i x) (phi i y).
 
 Open Scope R_scope.
 
-Function PMnorm (t : PolynomialModel ltbI phi F) : F :=
+Function PMnorm (t : PolynomialModel BsI FltF) : F :=
   F.add up (Pnorm t.(polynomial)) t.(error).
 
 (* `multiplying' by polynomial norm *)
 Definition Pscale_norm e sp := F.mul_up e (Pnorm sp).
 
-Definition Pdifference (p : Polynomial ltbI phi F) (f:X->R) (x:X) :=
+Definition Pdifference (p : Polynomial BsI FltF) (f:X->R) (x:X) :=
   f(x)-(Pax_eval p x).
 
 Lemma PMmodels_extensional : forall t f1 f2, PMmodels D t f1 -> (forall x, x ∈ D -> f1 x = f2 x) -> PMmodels D t f2.
@@ -208,13 +244,13 @@ Proof.
  apply Rle_trans with (Rabs (Pax_eval t.(polynomial) x - f x));[ apply Rabs_pos| apply Ht; auto with real].
 Qed.
 
-Definition PMzero : PolynomialModel ltbI phi F :=
+Definition PMzero : PolynomialModel BsI FltF :=
   {| polynomial :=nil;  error:=F.null |}.
 
-Definition PMconstant c : PolynomialModel ltbI phi F :=
+Definition PMconstant c : PolynomialModel BsI FltF :=
   {| polynomial := (Izero, c) :: nil; error := F.null |}.
 
-Definition PMerror_ball e : PolynomialModel ltbI phi F :=
+Definition PMerror_ball e : PolynomialModel BsI FltF :=
   {| polynomial := nil; error := e |}.
 
 Lemma PMconstant_correct : forall a,
@@ -255,12 +291,12 @@ Proof.
 Qed.
 
 
-Definition PMtail (t : PolynomialModel ltbI phi F) : PolynomialModel ltbI phi F := 
+Definition PMtail (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF := 
   match t with
   | {| polynomial := nil; error :=e |} => 
-        Build_PolynomialModel I X ltbI phi F FltF nil F.null
+        Build_PolynomialModel BsI FltF nil F.null
   | {| polynomial := t0 :: p1; error :=e |} =>
-        Build_PolynomialModel I X ltbI phi F FltF p1 e
+        Build_PolynomialModel BsI FltF p1 e
   end.
 
 
@@ -314,7 +350,7 @@ Proof.
 Qed.
 
 
-Definition PMeval (t : PolynomialModel ltbI phi F) (x : (Ordinal n) -> Bounds F) : Bounds F :=
+Definition PMeval (t : PolynomialModel BsI FltF) (x : (Ordinal n) -> Bounds F) : Bounds F :=
   Bnds.add
     (Peval t.(polynomial) x)
     (bounds (F.neg t.(error)) (t.(error))).
@@ -349,16 +385,54 @@ Section F1eval.
 
 Context `{F : Type} `{FltF : Float F}.
 
-Definition Nltb := N.ltb.
+Lemma Nltb_lt_spec : forall n1 n2 : N, ( (n1 <? n2) = true <-> n1 < n2 )%N.
+Proof. intros n1 n2; exact (N.ltb_lt n1 n2). Qed.
+
+Lemma Nlt_eq_lt_dec : forall n1 n2 : N, ( {n1 < n2} + {n1 = n2} + {n2 < n1} )%N.
+Proof. 
+  intros n1 n2. remember (n1 <? n2)%N as b12; remember (n2 <? n1)%N as b21.
+  apply eq_sym in Heqb12; apply eq_sym in Heqb21.
+  destruct b12. 2: destruct b21.
+  - left; left. apply N.ltb_lt. exact Heqb12.
+  - right. apply N.ltb_lt. exact Heqb21.
+  - left; right. 
+    apply N.ltb_nlt in Heqb12; apply N.le_ngt in Heqb12.
+    apply N.ltb_nlt in Heqb21; apply N.le_ngt in Heqb21.
+    now apply N.le_antisymm.
+Qed.
+
+Lemma RpowN_abs_le_1 : forall (x : R) (n : N), Rabs x <= 1 -> Rabs (RpowN x n) <= 1.
+Proof. intros x n H. unfold RpowN. apply Rabs_pow_le_1. exact H. Qed.
+
+Lemma RpowN_add : forall (x : R) (n1 n2 : N), RpowN x (n1+n2)%N = RpowN x n1 * RpowN x n2.
+Proof. intros x n1 n2. unfold RpowN. rewrite <- pow_add. f_equal. exact (N2Nat.inj_add n1 n2). Qed.
+
+#[export]
+Instance BsN : Basis N := {
+  ltb := N.ltb;
+  lt := N.lt;
+  lt_eq_lt_dec := Nlt_eq_lt_dec;
+  ltb_lt_spec := Nltb_lt_spec;
+  lt_irrefl := N.lt_irrefl;
+  lt_trans := N.lt_trans;
+  add := N.add;
+  add_lt_mono_l := N.add_lt_mono_l;
+  X := R;
+  phi := fun n x => RpowN x n;
+  D := fun x => (Rabs x <= 1)%R;
+  unit_dom := fun x n => RpowN_abs_le_1 n x;
+  basis_add := fun n1 n2 x => RpowN_add x n1 n2
+}.
+
 Definition R1phi (n : N) (x : R) : R := RpowN x n.
 Definition B1phi (n : N) (x : @Bounds F FltF) : @Bounds F FltF := Bnds.powN x n.
 Definition B1models := Bnds.models.
+Definition D1 : Ensemble R := fun x => Rabs x <= 1.
 Theorem B1phi_correct : forall a x y, B1models x y -> B1models (B1phi a x) (R1phi a y).
 Proof. intros a x y Hxy. apply Bnds.powN_correct. exact Hxy. Qed.
-Definition D1 : Ensemble R := fun x => Rabs x <= 1.
 
 Fixpoint F1Peval
-  (p : list (N * F)) (x : @Bounds F FltF) : @Bounds F FltF :=
+  (p : Polynomial BsN FltF) (x : @Bounds F FltF) : @Bounds F FltF :=
     match p with
     | nil => bounds F.null F.null
     | t0 :: p1 => let c := bounds (snd t0) (snd t0) in
@@ -374,7 +448,7 @@ Proof. intros. simpl. trivial. Qed.
 
 
 Lemma F1Peval_correct :
-  forall (p : Polynomial N.ltb R1phi F) (x : Bounds F) y, B1models x y -> Bnds.models (F1Peval p x) (Pax_eval p y).
+  forall (p : Polynomial BsN FltF) (x : Bounds F) y, B1models x y -> Bnds.models (F1Peval p x) (Pax_eval p y).
 Proof.
   intros p x y H.
   induction p as [|a0 p1 IHp].
@@ -391,7 +465,7 @@ Proof.
 Qed.
 
 
-Definition PM1eval (t : @PolynomialModel N R Nltb R1phi F FltF) (x : Bounds F) : Bounds F :=
+Definition PM1eval (t : PolynomialModel BsN FltF) (x : Bounds F) : Bounds F :=
   Bnds.add
     (F1Peval t.(polynomial) x)
     (bounds (F.neg t.(error)) (t.(error))).
