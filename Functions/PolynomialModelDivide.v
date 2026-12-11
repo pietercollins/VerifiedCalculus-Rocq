@@ -25,7 +25,7 @@
 
 Require Import Sum.
 
-Require Export PolynomialModels.
+Require Import PolynomialModel.
 Require Export PolynomialModelAdd.
 Require Export PolynomialModelSubtract.
 Require Export PolynomialModelScale.
@@ -44,10 +44,7 @@ Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
 Abbreviation X := I.X.
 Abbreviation phi := I.phi.
-
-Context `{D : Ensemble X}.
-Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
-Axiom unit_dom_inhabited : exists x, x ∈ D.
+Abbreviation D := I.D.
 
 Open Scope I_scope.
 Infix "<" := I.lt.
@@ -156,7 +153,7 @@ Proof.
     assert (f x < 1) as Hf1. {
       apply Rabs_def2.
       apply Rle_lt_trans with (F.injR b).
-      apply (@PMnorm_correct I BsI F FltF D). exact H. exact Hx. exact Hb1.
+      apply PMnorm_correct. exact H. exact Hx. exact Hb1.
     }
     apply Rplus_lt_reg_r with (f x).
     rewrite -> Rplus_0_l.
@@ -178,7 +175,7 @@ Proof.
   clear H'.
 
   assert (0<=F.injR b) as Hb0. {
-    destruct unit_dom_inhabited as [x Hx].
+    destruct I.unit_dom_inhabited as [x Hx].
     apply Rle_trans with (Rabs (f x)).
     apply Rabs_pos.
     exact (Hfb x Hx).
@@ -222,7 +219,7 @@ Proof.
   - unfold fg, fe. intros x Hx. field.
     assert (Rabs (f x) < 1) as Hfx1. {
       apply Rle_lt_trans with (F.injR b).
-      apply (@PMnorm_correct I BsI F FltF D). exact H. exact Hx. exact Hb1.
+      apply PMnorm_correct. exact H. exact Hx. exact Hb1.
     }
     assert (f x < 1 /\ -1 < f x) as Hfx0. { apply Rabs_def2. exact Hfx1. }
     lra.

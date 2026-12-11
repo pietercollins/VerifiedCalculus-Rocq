@@ -25,6 +25,7 @@
 
 From Stdlib Require Import NArith.
 From Stdlib Require Import ZArith.
+From Stdlib Require Import QArith.
 
 From Stdlib Require Import Reals.
 From Stdlib Require Import Reals.Rbase.
@@ -32,10 +33,18 @@ From Stdlib Require Import Reals.Rfunctions.
 From Stdlib Require Import Reals.Rbasic_fun.
 From Stdlib Require Import Reals.Rdefinitions.
 
-From Stdlib Require Import QArith.
-
-
 Require Export RealAddenda.
+
+
+Module Nat.
+Open Scope nat_scope.
+
+Lemma lt_succ_pred_lt : forall m n, m < S n -> m <> 0 -> pred m < n.
+Proof. intros m n HmSn Hm0. destruct m as [|m]. contradiction. 
+  rewrite -> Nat.pred_succ. now apply Nat.succ_lt_mono. Qed.
+
+Close Scope nat_scope.
+End Nat.
 
 
 Module Pos.
@@ -47,16 +56,34 @@ End Pos.
 
 
 Module N.
+Open Scope N_scope.
 
 Definition pow2 (n : N) : N := N.pow 2 n.
 
 Lemma pow2_ne_0 : forall n : N, N.pow2 n <> 0%N. 
 Proof. 
   intro n. unfold N.pow2. 
-  assert (2 <> 0)%N as H2ne0 by discriminate.
+  assert (2 <> 0) as H2ne0 by discriminate.
   exact (N.pow_nonzero 2 n H2ne0).
 Qed.
 
+Lemma ltb_lt_spec : forall n1 n2 : N, (n1 <? n2) = true <-> n1 < n2.
+Proof. intros n1 n2; exact (N.ltb_lt n1 n2). Qed.
+
+Lemma lt_eq_lt_dec : forall n1 n2 : N, ( {n1 < n2} + {n1 = n2} + {n2 < n1} ).
+Proof. 
+  intros n1 n2. remember (n1 <? n2) as b12; remember (n2 <? n1) as b21.
+  apply eq_sym in Heqb12; apply eq_sym in Heqb21.
+  destruct b12. 2: destruct b21.
+  - left; left. apply N.ltb_lt. exact Heqb12.
+  - right. apply N.ltb_lt. exact Heqb21.
+  - left; right. 
+    apply N.ltb_nlt in Heqb12; apply N.le_ngt in Heqb12.
+    apply N.ltb_nlt in Heqb21; apply N.le_ngt in Heqb21.
+    now apply N.le_antisymm.
+Qed.
+
+Close Scope N_scope.
 End N.
 
 

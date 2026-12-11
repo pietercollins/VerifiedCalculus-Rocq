@@ -26,7 +26,7 @@
 Require Import Numbers.Calculus.
 Require Import Numbers.Analysis.
 
-Require Export PolynomialModels.
+Require Import PolynomialModel.
 
 
 

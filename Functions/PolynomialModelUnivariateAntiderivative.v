@@ -26,7 +26,8 @@
 Require Import Numbers.Calculus.
 Require Import Numbers.Analysis.
 
-Require Export PolynomialModels.
+Require Import PolynomialBases.
+Require Import PolynomialModel.
 Require Export PolynomialModelMonomialScale.
 
 From Stdlib Require Import Ensembles.
@@ -51,9 +52,6 @@ Proof.
   now apply Compare_dec.nat_compare_lt.
 Qed.
 
-Lemma RpowN_0 : forall (i : N), (0 < i)%N -> RpowN 0 i = 0.
-Proof. intros i Hi. unfold RpowN. apply pow_i. lia. Qed.
-
 Definition NtoR (n : N) : R := INR (N.to_nat n).
 
 Theorem derivable_pt_lim_powN :
@@ -63,13 +61,13 @@ Proof.
   set (m := N.to_nat n).
   set (f := fun x : R => pow x m).
   assert (Rmult (NtoR n) (RpowN x (N.pred n)) = Rmult m (pow x (Init.Nat.pred m))) as Hx. {
-    f_equal. unfold RpowN. f_equal. lia. }
+    f_equal. rewrite -> RpowN_pow. f_equal. lia. }
   pose proof (derivable_pt_lim_pow x m) as Hm.
   pose proof derivable_pt_lim_ext as H.
   rewrite -> Hx.
   apply (derivable_pt_lim_ext f _ x).
-  - clear Hm Hx x; intro x. now unfold f, RpowN, m.
-  - unfold f. now apply Hm. 
+  - clear Hm Hx x; intro x. unfold f, m. now rewrite -> RpowN_pow.
+  - unfold f. now apply Hm.
 Qed.
 
 
@@ -92,16 +90,22 @@ Proof.
   now apply derivable_pt_lim_powN.
 Qed.
 
+
+Import RBasis.
+
 Abbreviation I := N.
 Abbreviation BsI := BsN.
-Abbreviation X := I.X.
+Abbreviation X := BsI.(X).
 Definition phi := fun n x => RpowN x n.
+
+Print RBasis.BsN.
 Context `{F : Type} `{FltF : Float F}.
 
-Definition D : Ensemble X := fun x => Rabs x <= 1.
+Open Scope R_scope.
 
-Local Lemma unit_dom : forall {n : N} (x : X), x ∈ D -> Rabs (phi n x) <= 1.
-Proof. intros I x Hx. unfold phi. apply Rabs_pow_le_1. exact Hx. Qed.
+Definition D : Ensemble X := fun x : X => (Rabs x <= 1).
+
+Check BsI.(unit_dom).
 
 Definition RPolynomial := list (N*R).
 
@@ -114,30 +118,24 @@ Fixpoint RPeval (p : RPolynomial) (x : R) : R :=
 Lemma RPeval_cons : forall t0 (p1 : RPolynomial) x, 
   RPeval (t0::p1) x = ((snd t0) * RpowN x (fst t0) + RPeval p1 x)%R.
 Proof. reflexivity. Qed.
-Lemma RPeval_cons_pair : forall a c (p : RPolynomial) x, 
-  RPeval ((a,c)::p) x = (c * RpowN x a + RPeval p x)%R.
-Proof. reflexivity. Qed.
-
 
 Fixpoint RPantiderivative (p : RPolynomial) : RPolynomial :=
   match p with
   | nil => nil
-  | (a,c) :: p' => ( N.succ a , Rdiv c (NtoR (N.succ a)) ) :: RPantiderivative p'
+  | t0 :: p1 => ( N.succ (fst t0) , Rdiv (snd t0) (NtoR (N.succ (fst t0))) ) :: RPantiderivative p1
   end.
-Lemma RPantiderivative_cons : forall a (p : RPolynomial), 
-  RPantiderivative (a::p) = ( N.succ (fst a) , Rdiv (snd a) (NtoR (N.succ (fst a))) ) :: RPantiderivative p.
-Proof. destruct a; reflexivity. Qed.
-Lemma RPantiderivative_cons_pair : forall a c (p : RPolynomial), 
-  RPantiderivative ((a,c)::p) = ( N.succ a , Rdiv c (NtoR (N.succ a)) ) :: RPantiderivative p.
+
+Lemma RPantiderivative_cons : forall t (p : RPolynomial), 
+  RPantiderivative (t::p) = ( N.succ (fst t) , Rdiv (snd t) (NtoR (N.succ (fst t))) ) :: RPantiderivative p.
 Proof. reflexivity. Qed.
 
 Lemma RPantiderivative_0 : forall (p : RPolynomial), RPeval (RPantiderivative p) 0 = 0.
 Proof.
   intros p; induction p.
   - reflexivity.
-  - destruct a; rewrite -> RPantiderivative_cons_pair, RPeval_cons.
+  - destruct a; rewrite -> RPantiderivative_cons, RPeval_cons. simpl.
     rewrite -> RpowN_0. rewrite -> Rmult_0_r. rewrite -> Rplus_0_l. now rewrite -> IHp. 
-    simpl. now apply N.lt_0_succ.
+    simpl. now apply N.neq_succ_0.
 Qed.
 
 Theorem RPantiderivative_correct : forall (p : RPolynomial) (x : R),
@@ -146,10 +144,10 @@ Proof.
   intros p x.
   induction p.
   - simpl. now apply derivable_pt_lim_const.
-  - destruct a as (a,c). rewrite -> RPantiderivative_cons_pair.
+  - destruct a as (a,c). rewrite -> RPantiderivative_cons.
     rewrite -> RPeval_cons.
     apply ( derivable_pt_lim_ext (plus_fct (fun x => c * ((RpowN x (N.succ a)) / (NtoR (N.succ a)))) (RPeval (RPantiderivative p))) ).
-      intro w; rewrite -> RPeval_cons_pair. unfold plus_fct. 
+      intro w; rewrite -> RPeval_cons. unfold plus_fct. 
       simpl. lra.
     apply derivable_pt_lim_plus.
     -- apply derivable_pt_lim_scal.
@@ -178,23 +176,8 @@ Lemma FPantiderivative_cons : forall t0 p1,
   FPantiderivative (t0::p1) = ( N.succ (fst t0), F.div near (snd t0) (F.of_N (N.succ (fst t0))) ) :: FPantiderivative p1.
 Proof. destruct t0. reflexivity. Qed.
 
-Lemma FPantiderivative_cons_pair : forall a0 c0 p1, 
-  FPantiderivative ((a0,c0)::p1) = ( N.succ a0 , F.div_near c0 (F.of_N (N.succ a0)) ) :: FPantiderivative p1.
-Proof. reflexivity. Qed.
-
-Lemma is_sorted_fst_initial : forall (t0 : I * F) t1 p2, I.is_sorted_fst (t0::t1::p2) -> (fst t0 < fst t1)%N.
-Proof. 
-  intros a0 a1 p2 Hs.
-  remember (a0::a1::p2) as p.
-  destruct Hs.
-  - discriminate Heqp.
-  - discriminate Heqp.
-  - rename H0 into H01. injection Heqp. intros Hxs H0.
-    rewrite -> Hxs in H. simpl in H. injection H; intro H1.
-    rewrite <- H0, -> H1. exact H01.
-Qed.
-
-Lemma Pantiderivative_sorted : forall (p : Polynomial BsI FltF), I.is_sorted_fst p -> I.is_sorted_fst (FPantiderivative p).
+Lemma FPantiderivative_sorted : forall (p : Polynomial BsI FltF), 
+  I.is_sorted_fst p -> I.is_sorted_fst (FPantiderivative p).
 Proof.
   induction p as [|a0 [|a1 p]].
   - (* nil *)
@@ -204,9 +187,9 @@ Proof.
     (* a :: p *)
   - intros H_aap.
     assert ((fst a0 < fst a1)%N) as Ha01. 
-      now apply (is_sorted_fst_initial a0 a1 p).
+      now apply (is_sorted_fst_cons_head a0 a1 p).
     assert (H_ap:I.is_sorted_fst (a1 :: p)); 
-      [apply is_sorted_fst_cons_inv with (fst a0, snd a0); rewrite <- (surjective_pairing); exact H_aap|].
+      [apply is_sorted_fst_cons_tail with (fst a0, snd a0); rewrite <- (surjective_pairing); exact H_aap|].
     rewrite FPantiderivative_cons.
     remember (N.succ (fst a0), F.div near (snd a0) (F.of_N (N.succ (fst a0)))) as b0.
     remember (N.succ  (fst a1), F.div near (snd a1) (F.of_N (N.succ (fst a1)))) as b1.
@@ -285,7 +268,7 @@ Proof.
   intros p x Hx. induction p.
   - simpl. rewrite -> Rdist_eq. unfold F.null. rewrite -> F.ninjr_spec. now apply Rle_refl.
   - destruct a as (a,c). 
-    rewrite -> FPantiderivative_cons_pair, Pax_eval_cons.
+    rewrite -> FPantiderivative_cons, Pax_eval_cons.
     rewrite -> PinjR_cons. rewrite -> RPantiderivative_cons, RPeval_cons.
     rewrite -> Pantiderivative_error_cons.
     transitivity ( Rdist (F.injR (F.div_near c (F.of_N (N.succ a))) * phi (N.succ a) x) (F.injR c / NtoR (N.succ a) * phi (N.succ a) x)
@@ -297,7 +280,7 @@ Proof.
        transitivity ( Rdist (F.injR (F.div_near c (F.of_N (N.succ a)))) (F.injR c / NtoR (N.succ a)) * 1).
        apply Rmult_le_compat_l.
        ---- apply Rge_le; now apply Rdist_pos.
-       ---- unfold phi. apply Rabs_pow_le_1. exact Hx.
+       ---- unfold phi. apply Rabs_powN_le_1. exact Hx.
        ---- rewrite -> Rmult_1_r. 
             unfold NtoR. rewrite <- F.ninjr_spec.
             replace (NtoR (N.succ a)) with (F.injR (F.of_nat (N.to_nat (N.succ a)))).

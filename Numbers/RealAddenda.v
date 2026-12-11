@@ -45,7 +45,77 @@ Proof. reflexivity. Qed.
 Lemma Rpow_one : forall x, Rpow x (1%nat) = x.
 Proof. intro x. simpl. exact (Rmult_1_r x). Qed.
 
-Definition RpowN : R -> N -> R := fun x n => pow x (N.to_nat n).
+
+Local Fixpoint Rpow_positive (x : R) (n : positive) : R :=
+  match n with 
+  | xI m => x * Rsqr (Rpow_positive x m)
+  | xO m => Rsqr (Rpow_positive x m)
+  | xH => x
+  end.
+
+Definition RpowN (x : R) (n : N) : R := 
+  match n with | N0 => 1 | Npos m => Rpow_positive x m end.
+
+Lemma Rpow_positive_xI : forall x n, Rpow_positive x (xI n) = Rmult x (Rsqr (Rpow_positive x n)).
+Proof. intros. simpl. auto. Qed.
+Lemma Rpow_positive_xO : forall x n, Rpow_positive x (xO n) = Rsqr (Rpow_positive x n).
+Proof. intros. simpl. auto. Qed.
+Lemma Rpow_positive_xH : forall x, Rpow_positive x xH = x.
+Proof. intros. simpl. auto. Qed.
+
+Lemma RpowN_pow : forall (x : R) (n : N),
+    RpowN x n = Rpow x (N.to_nat n).
+Proof.
+  intros x n.
+  destruct n as [|n].
+  2: induction n as [n Hn|n Hn|].
+  - reflexivity.
+  - unfold RpowN. 
+    rewrite -> Rpow_positive_xI.
+    unfold RpowN, N.to_nat. 
+    rewrite -> Pos2Nat.inj_xI.
+    rewrite <- Nat.add_1_l.
+    rewrite -> Rdef_pow_add.
+    rewrite -> pow_1.
+    rewrite -> Nat.mul_comm.
+    rewrite -> pow_mult.
+    rewrite <- Rsqr_pow2.
+    simpl in Hn.
+    now rewrite -> Hn.
+  - unfold RpowN. 
+    rewrite -> Rpow_positive_xO.
+    unfold RpowN, N.to_nat. 
+    rewrite -> Pos2Nat.inj_xO.
+    rewrite -> Nat.mul_comm.
+    rewrite -> pow_mult.
+    rewrite <- Rsqr_pow2.
+    simpl in Hn.
+    now rewrite -> Hn.
+  - unfold RpowN. 
+    simpl. 
+    now rewrite -> Rmult_1_r.
+Qed.
+
+Lemma RpowN_zero : forall (x : R), RpowN x 0%N = 1.
+Proof. intros x. reflexivity. Qed.
+
+Lemma RpowN_add : forall (x : R) (n1 n2 : N), RpowN x (n1+n2)%N = RpowN x n1 * RpowN x n2.
+Proof. 
+  intros x n1 n2. repeat rewrite -> RpowN_pow.
+  rewrite <- pow_add. f_equal. exact (N2Nat.inj_add n1 n2). Qed.
+
+Lemma RpowN_0 : forall (n : N), (n <> 0%N) -> RpowN 0 n = 0.
+Proof. 
+  intros n Hn. destruct n.
+  - contradiction.
+  - induction p; unfold RpowN. 
+    -- rewrite -> Rpow_positive_xI. exact (Rmult_0_l _).
+    -- rewrite -> Rpow_positive_xO. simpl in IHp. rewrite -> IHp. exact Rsqr_0.
+       intro Hp0; discriminate.
+    -- rewrite -> Rpow_positive_xH. reflexivity.
+Qed.
+
+
 
 Lemma Rlt_stepl:forall x y z, Rlt x y -> x=z -> Rlt z y.
 Proof.
@@ -847,6 +917,9 @@ Proof.
   assert (0 <= Rabs x). { apply Rabs_pos. }
   auto.
 Qed.
+
+Lemma Rabs_powN_le_1 : forall (x : R) (n : N), Rabs x <= 1 -> Rabs (RpowN x n) <= 1.
+Proof. intros x n H. rewrite -> RpowN_pow. apply Rabs_pow_le_1. exact H. Qed.
 
 Lemma Rabs_neg_eq : forall x : R, Rle x 0 -> Rabs x = Ropp x.
 Proof.

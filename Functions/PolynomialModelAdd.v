@@ -33,7 +33,7 @@ From Stdlib Require Import Lra.
 From Stdlib Require Import Ring.
 From Stdlib Require Import Arith.Compare_dec.
 
-Require Export PolynomialModels.
+Require Import PolynomialModel.
 
 Abbreviation Basis := I.Basis.
 
@@ -44,11 +44,10 @@ Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
 Abbreviation X := I.X.
 Abbreviation phi := I.phi.
-
-Context `{D : Ensemble X}.
-Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
+Abbreviation D := I.D.
 
 Open Scope I_scope.
+Delimit Scope I_scope with I.
 Infix "<" := I.lt.
 Infix "<?" := I.ltb.
 
@@ -144,8 +143,8 @@ Proof.
       (* a1 :: p , nil *)
       rewrite Padd_approx_eq_nil_r; assumption.
       (* a1 :: p , b1 : q *)
-      assert (H_p:I.is_sorted_fst p); [apply is_sorted_fst_cons_inv with a1; exact H_ap|].
-      assert (H_q:I.is_sorted_fst q); [apply is_sorted_fst_cons_inv with b1; exact H_bq|].
+      assert (H_p:I.is_sorted_fst p); [apply is_sorted_fst_cons_tail with a1; exact H_ap|].
+      assert (H_q:I.is_sorted_fst q); [apply is_sorted_fst_cons_tail with b1; exact H_bq|].
       rewrite Padd_approx_eq_cons_cons.
       destruct (I.lt_eq_lt_dec (fst a1) (fst b1)) as [[Hlt | Heq] | Hlt].
         (* 1 *)
@@ -358,7 +357,7 @@ Proof.
            apply Rle_trans with (Rabs (F.injR (F.add_near c1 c2) - (F.injR c1 + F.injR c2))).
            ---- stepr ( (Rabs (F.injR (F.add_near c1 c2) - (F.injR c1 + F.injR c2))) * 1); [|ring].
                apply Rmult_le_compat_l; [apply Rabs_pos|].
-               apply unit_dom; exact Hx.
+               apply I.unit_dom. exact Hx.
            ---- unfold F.add_near, F.add_up, F.add_down.
                 replace F.add with (F.apply Add); [|trivial].
                 replace Rplus with (Rapply Add); [|trivial].

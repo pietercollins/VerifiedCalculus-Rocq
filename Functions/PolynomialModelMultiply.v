@@ -24,7 +24,7 @@
  *)
 
 
-Require Export PolynomialModels.
+Require Import PolynomialModel.
 Require Export PolynomialModelAdd.
 Require Export PolynomialModelScale.
 Require Export PolynomialModelMonomialScale.
@@ -43,10 +43,8 @@ Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
 Abbreviation X := I.X.
 Abbreviation phi := I.phi.
+Abbreviation D := I.D.
 
-Context `{D : Ensemble X}.
-Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
-Axiom basis_add : forall (i1 i2 : I) (x : X), I.phi (I.add i1 i2) x = (I.phi i1 x) * (I.phi i2 x).
 
 Open Scope I_scope.
 Infix "<" := I.lt.
@@ -158,11 +156,11 @@ Proof.
   repeat apply Rplus_le_compat; unfold Pscale_norm; rewrite Rabs_mult.
   apply Rle_trans with ( (F.injR t1.(error))*(F.injR (Pnorm t2.(polynomial)))). {
     apply Rmult_le_compat; try apply Rabs_pos; trivial.
-    now apply (Pnorm_correct unit_dom _ x Hx). }
+    now apply (Pnorm_correct I.unit_dom _ x Hx). }
    apply Rle_trans with ( (F.injR t1.(error))*(F.injR (Pnorm t2.(polynomial)))); [| apply F.mul_up_le_spec].
    apply Rle_refl.
    apply Rle_trans with ( (F.injR t2.(error))*(F.injR (Pnorm t1.(polynomial)))); [| apply F.mul_up_le_spec].
-   apply Rmult_le_compat; try apply Rabs_pos; trivial; apply (Pnorm_correct unit_dom _ x Hx); trivial.
+   apply Rmult_le_compat; try apply Rabs_pos; trivial; apply (Pnorm_correct I.unit_dom _ x Hx); trivial.
    apply Rle_trans with ( (F.injR t1.(error))*(F.injR t2.(error))); [| apply F.mul_up_le_spec].
    apply Rmult_le_compat; try apply Rabs_pos; trivial.
 Qed.
