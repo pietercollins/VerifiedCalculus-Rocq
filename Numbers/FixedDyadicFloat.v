@@ -41,6 +41,7 @@ Require Export Floats.
 Instance FixedDyadic_Float (n:nat) : Float (FixedDyadic n) :=
 {
   of_nat := W.of_nat n;
+  injQ := W.injQ;
   injR := W.injR;
   neg := W.neg;
   abs := W.abs;
@@ -96,6 +97,6 @@ Proof.
     -- apply (W.shft_correct n down).
     -- apply (W.shft_correct n near).
     -- apply (W.shft_correct n up).
-Qed.
+Defined.
 
 Close Scope Z_scope.
