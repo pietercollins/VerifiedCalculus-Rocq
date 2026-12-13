@@ -86,7 +86,7 @@ Inductive Function {C V : Type} : Type :=
 .
 Arguments Function (C V) : clear implicits.
 
-Fixpoint apply {A C V : Type} {AlgA : Algebra C A} {EAlgA : ElementaryAlgebra C A AlgA}
+Fixpoint apply {A C V : Type} {AlgA : Algebra C A} {EAlgA : ElementaryAlgebra C A}
     (f : Function C V) (a : V -> A) : A :=
   match f with
   | Cnst c => A.cnst c 

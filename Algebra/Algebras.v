@@ -32,6 +32,8 @@ Definition Ratan : R -> R := atan.
 
 
 
+Module A.
+
 Class Algebra {X A : Type} := {
   cnst : X -> A;
   add : A -> A -> A;
@@ -55,6 +57,13 @@ Class ElementaryAlgebra {C A : Type} {AlgA : Algebra C A} : Type := {
   atan : A -> A;
 }.
 Arguments ElementaryAlgebra (C A) {AlgA}.
+
+End A.
+
+Abbreviation Algebra := A.Algebra.
+Abbreviation Build_Algebra := A.Build_Algebra.
+Abbreviation ElementaryAlgebra := A.ElementaryAlgebra.
+Abbreviation Build_ElementaryAlgebra := A.Build_ElementaryAlgebra.
 
 #[export] Instance Real_Algebra : Algebra R R := {
   cnst := fun c => c;
@@ -91,16 +100,16 @@ Arguments ElementaryFunction (C V) : clear implicits.
 Fixpoint eval {C A V : Type} `{AlgA : Algebra C A} {ElAlgA : ElementaryAlgebra C A}
    (f : @ElementaryFunction C V) (a : V -> A) : A :=
   match f with
-  | Cnst c => cnst c 
+  | Cnst c => A.cnst c 
   | Var v => a v
-  | Neg f' => neg (eval f' a)
-  | Add f1' f2' => add (eval f1' a) (eval f2' a)
-  | Mul f1' f2' => mul (eval f1' a) (eval f2' a)
-  | Exp f' => exp (eval f' a)
-  | Log f' => log (eval f' a)
-  | Sin f' => sin (eval f' a)
-  | Cos f' => cos (eval f' a)
-  | Atan f' => atan (eval f' a)
+  | Neg f' => A.neg (eval f' a)
+  | Add f1' f2' => A.add (eval f1' a) (eval f2' a)
+  | Mul f1' f2' => A.mul (eval f1' a) (eval f2' a)
+  | Exp f' => A.exp (eval f' a)
+  | Log f' => A.log (eval f' a)
+  | Sin f' => A.sin (eval f' a)
+  | Cos f' => A.cos (eval f' a)
+  | Atan f' => A.atan (eval f' a)
   end.
 
 Instance RealFunction_Algebra : forall X, Algebra R (X->R) :=
