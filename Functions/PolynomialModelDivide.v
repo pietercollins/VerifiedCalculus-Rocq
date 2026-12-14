@@ -40,29 +40,27 @@ From Stdlib Require Import Lra.
 
 Section Polynomial_Model_Divide.
 
-Open Scope R_scope.
-
-Context `{I : Type}.
-Context `{ltbI : I -> I -> bool }.
-Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
-Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
-Context `{addI : I -> I -> I}.
-Context `{X : Type} `{phi : I -> X -> R}.
+Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
+Abbreviation X := I.X.
+Abbreviation phi := I.phi.
+
 Context `{D : Ensemble X}.
-
-Definition ltI :=  fun i1 i2 => ltbI i1 i2 = true.
-Axiom Iadd_lt_mono_l : forall (a1 b2 c2 :  I), ltI (addI a1 b2) (addI a1 c2) <-> ltI b2 c2.
-Axiom Iunit_basis : forall (i :  I) (x : X), (x ∈ D) -> Rabs (phi i x) <= 1.
-Axiom Ibasis_add : forall a1 a2 x, phi (addI a1 a2) x = (phi a1 x) * (phi a2 x).
-
 Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
 Axiom unit_dom_inhabited : exists x, x ∈ D.
 
+Open Scope I_scope.
+Infix "<" := I.lt.
+Infix "<?" := I.ltb.
+Close Scope I_scope.
 
-Lemma PMmodels_approximation : forall t f f' d,
+
+
+Open Scope R_scope.
+
+Lemma PMmodels_approximation : forall (t : PolynomialModel BsI FltF) f f' d,
   PMmodels D t f -> (forall x, x ∈ D -> Rdist (f x) (f' x) <= F.injR d) ->
-    PMmodels D (@PMadd I ltbI X phi F FltF t (PMerror_ball d)) f'.
+    PMmodels D (PMadd t (PMerror_ball d)) f'.
 Proof.
   unfold PMmodels.
   intros t f f' d.
@@ -91,10 +89,10 @@ Qed.
 
 
 
-Fixpoint PMgeometric n p :=
+Fixpoint PMgeometric n (p : PolynomialModel BsI FltF) :=
   match n with
   | O => PMconstant F.unit
-  | S m => @PMadd I ltbI X phi F FltF (PMconstant F.unit) (@PMmul I ltbI addI X phi F FltF p (PMgeometric m p))
+  | S m => PMadd (PMconstant F.unit) (PMmul p (PMgeometric m p))
   end
 .
 
@@ -106,24 +104,24 @@ Proof.
   - simpl.
     rewrite <- F.unit_spec. apply PMconstant_correct.
   - simpl.
-    apply (@PMadd_correct I ltbI OrderI lt_eq_lt_decI).
+    apply PMadd_correct.
     -- rewrite <- F.unit_spec.
        apply PMconstant_correct.
-    -- apply (@PMmul_correct I ltbI OrderI lt_eq_lt_decI).
+    -- apply PMmul_correct.
          exact H. exact IHn.
 Qed.
 
 
-Definition PMrec (n : nat) (t : @PolynomialModel I X ltbI phi F FltF) : @PolynomialModel I X ltbI phi F FltF :=
-  let t' := @PMsub I ltbI X phi F FltF (PMconstant F.unit) t in
+Definition PMrec (n : nat) (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
+  let t' := PMsub (PMconstant F.unit) t in
   let d' := PMnorm t' in
-  @PMadd I ltbI X phi F FltF (PMgeometric n t') (PMerror_ball (F.div up (F.pow up d' (n+1)) (F.sub down F.unit d'))).
+  PMadd (PMgeometric n t') (PMerror_ball (F.div up (F.pow up d' (n+1)) (F.sub down F.unit d'))).
 
 (* A lower bound on min[-1<=x<=1](1-t(x)) *)
 Definition PMunit_mig t :=
-   F.injR (F.sub down F.unit (PMnorm (@PMsub I ltbI X phi F FltF (PMconstant F.unit) t))).
+   F.injR (F.sub down F.unit (PMnorm (PMsub (PMconstant F.unit) t))).
 
-Theorem PMrec_correct : forall (n : nat) (t : @PolynomialModel I X ltbI phi F FltF) (f : X -> R),
+Theorem PMrec_correct : forall (n : nat) (t : PolynomialModel BsI FltF) (f : X -> R),
   (PMunit_mig t > 0) -> PMmodels D t f ->
       PMmodels D (PMrec n t) (fun x => / f(x)).
 Proof.
@@ -144,7 +142,7 @@ Proof.
   }
   assert (PMmodels D t f) as H. {
     rewrite -> Heqt. rewrite -> Heqf.
-    apply (@PMsub_correct I ltbI OrderI lt_eq_lt_decI).
+    apply PMsub_correct.
     rewrite <- F.unit_spec.
     apply PMconstant_correct.
     exact H'.
@@ -158,7 +156,7 @@ Proof.
     assert (f x < 1) as Hf1. {
       apply Rabs_def2.
       apply Rle_lt_trans with (F.injR b).
-      apply (@PMnorm_correct I ltbI X phi F FltF D). exact H. exact Hx. exact Hb1.
+      apply (@PMnorm_correct I BsI F FltF D). exact H. exact Hx. exact Hb1.
     }
     apply Rplus_lt_reg_r with (f x).
     rewrite -> Rplus_0_l.
@@ -190,7 +188,7 @@ Proof.
   set (fg := fun x => Fgeometric n f x).
   set (fe := fun x => /(1-f x) - Fgeometric n f x).
   apply PMmodels_extensional with (fun x => fg x + fe x).
-  - apply (@PMadd_correct I ltbI OrderI lt_eq_lt_decI).
+  - apply PMadd_correct.
     -- apply PMgeometric_correct. exact H.
     -- unfold PMerror_ball, PMmodels.
        simpl.
@@ -224,13 +222,13 @@ Proof.
   - unfold fg, fe. intros x Hx. field.
     assert (Rabs (f x) < 1) as Hfx1. {
       apply Rle_lt_trans with (F.injR b).
-      apply (@PMnorm_correct I ltbI X phi F FltF D). exact H. exact Hx. exact Hb1.
+      apply (@PMnorm_correct I BsI F FltF D). exact H. exact Hx. exact Hb1.
     }
     assert (f x < 1 /\ -1 < f x) as Hfx0. { apply Rabs_def2. exact Hfx1. }
     lra.
 Qed.
 
-Definition PMdiv n t1 t2 := @PMmul I ltbI addI X phi F FltF t1 (PMrec n t2).
+Definition PMdiv n (t1 t2 : PolynomialModel BsI FltF) := PMmul t1 (PMrec n t2).
 
 Theorem PMdiv_correct : forall n t1 t2 f1 f2,
   (PMunit_mig t2 > 0) ->
@@ -239,7 +237,7 @@ Theorem PMdiv_correct : forall n t1 t2 f1 f2,
 Proof.
   intros n t1 t2 f1 f2 Hd H1 H2.
   unfold PMdiv, Rdiv.
-  apply (@PMmul_correct I ltbI OrderI lt_eq_lt_decI). exact H1.
+  apply PMmul_correct. exact H1.
   set ( f2s := fun x => / f2 x ).
   apply PMrec_correct. exact Hd. exact H2.
 Qed.

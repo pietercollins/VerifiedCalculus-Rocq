@@ -35,37 +35,23 @@ From Stdlib Require Import Lia.
 
 Section Polynomial_Model_Sweep.
 
-Context `{I : Type}.
-Context `{ltbI : I -> I -> bool }.
-Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
-Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
-Context `{X : Type} `{phi : I -> X -> R}.
+Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
-Context `{D : Ensemble X}.
+Abbreviation X := I.X.
+Abbreviation phi := I.phi.
 
-Definition ltI i1 i2 := ltbI i1 i2 = true.
-Definition leI i1 i2 := ltI i1 i2 \/ i1=i2. 
-Lemma Ilt_le_incl : forall i1 i2, ltI i1 i2 -> leI i1 i2.
-Proof. intros i1 i2 H. unfold leI. left. exact H. Qed.
-Lemma Ieq_le_incl : forall i1 i2, i1 = i2 -> leI i1 i2.
-Proof. intros i1 i2 H. unfold leI. right. exact H. Qed.
-Axiom Ilt_trans : forall i1 i2 i3 : I, ltI i1 i2 -> ltI i2 i3 -> ltI i1 i3.
-Lemma Ilt_le_trans : forall i1 i2 i3, ltI i1 i2 -> leI i2 i3 -> ltI i1 i3.
-Proof. intros i1 i2 i3 H12 H23. destruct H23 as [H23|H23]. now apply (Ilt_trans _ i2). now rewrite <- H23. Qed.
-Lemma Ile_trans : forall i1 i2 i3, leI i1 i2 -> leI i2 i3 -> leI i1 i3.
-Proof. intros i1 i2 i3 H12 H23. destruct H12 as [H12|H12]; destruct H23 as [H23|H23]. 
-  left; now apply (Ilt_trans _ i2). left; now rewrite <- H23. left; now rewrite -> H12. right; now apply (eq_trans H12 H23). Qed.
-
-Declare Scope I_scope.
-Delimit Scope I_scope with I.
 Open Scope I_scope.
-Infix "<" := ltI.
-Infix "<=" := leI.
+Infix "<" := I.lt.
+Infix "<?" := I.ltb.
+Infix "<=" := I.le.
 Close Scope I_scope.
 
+
+
+(*
 Definition Iis_sorted_fst := @PolynomialModels.is_sorted_fst I F ltI.
 Definition IPax_eval := @PolynomialModels.Pax_eval I ltbI X phi F FltF.
-
+*)
 (*
 Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial I F) : (Polynomial I F * F) :=
   match p with
@@ -76,7 +62,7 @@ Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial I F) : (Polynomial I F * F
 .
 *)
 
-Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial ltbI phi F) : (Polynomial ltbI phi F * F) :=
+Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial BsI FltF) : (Polynomial BsI FltF * F) :=
   match p with
   | nil => (nil,F.null)
   | t0 :: p1 => if (r t0)
@@ -85,7 +71,7 @@ Fixpoint Psweep (r : (I * F) -> bool) (p : Polynomial ltbI phi F) : (Polynomial 
   end
 .
 
-Fixpoint Psweep_ax_error (r : (I * F) -> bool) (p : Polynomial ltbI phi F) : R :=
+Fixpoint Psweep_ax_error (r : (I * F) -> bool) (p : Polynomial BsI FltF) : R :=
   match p with
   | nil => 0%R
   | t0::p1 => (if (r t0) then Rabs (F.injR (snd t0)) else 0%R) + Psweep_ax_error r p1
@@ -146,9 +132,9 @@ Proof.
 Qed.
 
 (* FIXME: Correct scopes to use ((fst t0) <= (fst st0))%I *)
-Lemma Psweep_head_leq : forall (r:I*F->bool) (p:list (I*F)), (Iis_sorted_fst p) ->
+Lemma Psweep_head_leq : forall (r : I*F -> bool) (p : Polynomial BsI FltF), (is_sorted_fst I.lt p) ->
   match (head p, head (fst (Psweep r p))) with
-    | (Some t0,Some st0) => ((fst t0) <= (fst st0))%I
+    | (Some t0,Some st0) => (I.le (fst t0) (fst st0))%I
     | (_,_) => True
   end.
 Proof.
@@ -160,7 +146,7 @@ Proof.
     destruct ra0.
     -- (* Case (r a0) = true : drop a0 *)
        remember (fst (Psweep r p1)) as swp1.
-       assert (Iis_sorted_fst p1) as Hsrtp1. { apply (is_sorted_fst_cons_inv a0). exact Hsrtp. }
+       assert (is_sorted_fst I.lt p1) as Hsrtp1. { apply (is_sorted_fst_cons_inv a0). exact Hsrtp. }
        apply IHp1 in Hsrtp1 as IHp1'.
        destruct p1 as [|a1 p2].
        --- simpl in Heqswp1. rewrite -> Heqswp1. simpl. trivial.
@@ -169,23 +155,23 @@ Proof.
            assert ((fst a1 <= fst swa1)%I) as Ha1. { apply IHp1'. }
            assert ((fst a0 < fst a1)%I) as Ha0. { apply (is_sorted_fst_cons_lt a0 a1 p2). exact Hsrtp. }
            simpl.
-           apply (Ile_trans _ (fst a1)).  apply Ilt_le_incl. exact Ha0. exact Ha1.
+           apply (I.le_trans _ (fst a1)).  apply I.lt_le_incl. exact Ha0. exact Ha1.
     -- (* Case (r a0) = true : keep a0 *)
-       simpl. apply Ieq_le_incl. reflexivity.
+       simpl. apply I.eq_le_incl. reflexivity.
 Qed.
 
 
-Proposition Psweep_sorted : forall r p, Iis_sorted_fst p -> Iis_sorted_fst (fst (Psweep r p)).
+Proposition Psweep_sorted : forall r p, is_sorted_fst I.lt p -> is_sorted_fst I.lt (fst (Psweep r p)).
 Proof.
   intros r p Hsrtp.
 
   induction p as [|a0 p1 IHp1].
   - simpl. trivial.
-  - assert (Iis_sorted_fst p1) as Hsrtp1. {
+  - assert (is_sorted_fst I.lt p1) as Hsrtp1. {
       apply (is_sorted_fst_cons_inv a0).
       exact Hsrtp.
     }
-    assert (Iis_sorted_fst (fst (Psweep r p1))) as Hsrtswp1. {
+    assert (is_sorted_fst I.lt (fst (Psweep r p1))) as Hsrtswp1. {
       apply IHp1.
       exact Hsrtp1.
     }
@@ -204,7 +190,7 @@ Proof.
        --- trivial.
        --- destruct p1 as [|a1 p2].
            ---- unfold Psweep in Heqswp1. simpl. inversion Heqswp1.
-           ---- apply (Ilt_le_trans _ (fst a1)).
+           ---- apply (I.lt_le_trans _ (fst a1)).
                 ----- apply (is_sorted_fst_cons_lt _ _ p2). exact Hsrtp.
                 ----- apply Hswa1.
        --- exact Hsrtswp1.
@@ -214,7 +200,7 @@ Qed.
 
 
 Lemma Psweep_head_leq' : forall r p, 
-  (Iis_sorted_fst p) -> (fst (Psweep r p)) <> nil -> 
+  (is_sorted_fst I.lt p) -> (fst (Psweep r p)) <> nil -> 
     (exists t st, (head p = Some t /\ head (fst (Psweep r p)) = Some st /\ (fst t <= fst st)%I)).
 Proof.
    intros r p.
@@ -228,7 +214,7 @@ Proof.
      -- simpl.
         rewrite <- Heqrt0.
         simpl.
-        assert (Iis_sorted_fst p1) as Hsrtp1. {
+        assert (is_sorted_fst I.lt p1) as Hsrtp1. {
           apply (is_sorted_fst_cons_inv t0 p1). exact Hsrtp. }
         assert (fst (Psweep r p1) <> nil) as Hnilp1. {
           rewrite <- (Psweep_true r t0) by (exact Heqrt0). exact Hnil.
@@ -242,8 +228,8 @@ Proof.
           reflexivity.
         split.
           exact Hswp1.
-          apply (Ile_trans _ (fst t1) _).
-          apply Ilt_le_incl.
+          apply (I.le_trans _ (fst t1) _).
+          apply I.lt_le_incl.
           apply (is_sorted_fst_cons_lt _ _ (tl p1)).
           assert (p1 = t1::tl p1) as Hp1. {
             apply hd_error_tl_repr. split. exact Ht1. reflexivity.
@@ -254,23 +240,23 @@ Proof.
         rewrite <- Heqrt0.
         simpl.
         exists t0.
-        split. trivial. split. trivial. apply Ieq_le_incl. reflexivity.
+        split. trivial. split. trivial. apply I.eq_le_incl. reflexivity.
 Qed.
 
 
 
 
-Proposition Psweep_sorted' : forall r p, Iis_sorted_fst p -> Iis_sorted_fst (fst (Psweep r p)).
+Proposition Psweep_sorted' : forall r p, is_sorted_fst I.lt p -> is_sorted_fst I.lt (fst (Psweep r p)).
 Proof.
   intros r p Hsrtp.
 
   induction p as [|a0 p1 IHp1].
   - simpl. trivial.
-  - assert (Iis_sorted_fst p1) as Hsrtp1. {
+  - assert (is_sorted_fst I.lt p1) as Hsrtp1. {
       apply (is_sorted_fst_cons_inv a0).
       exact Hsrtp.
     }
-    assert (Iis_sorted_fst (fst (Psweep r p1))) as Hsrtswp1. {
+    assert (is_sorted_fst I.lt (fst (Psweep r p1))) as Hsrtswp1. {
       apply IHp1.
       exact Hsrtp1.
     }
@@ -288,7 +274,7 @@ Proof.
        --- trivial.
        --- destruct p1 as [|a1 p2].
            ---- unfold Psweep in Heqswp1. simpl. inversion Heqswp1.
-           ---- apply (Ilt_le_trans _ (fst a1)).
+           ---- apply (I.lt_le_trans _ (fst a1)).
                 apply (is_sorted_fst_cons_lt _ _ p2). exact Hsrtp.
                 remember (a1::p2) as p1.
                 assert (exists a1' sa1', (head p1 = Some a1' /\ head (fst (Psweep r p1)) = Some sa1' /\ (fst a1' <= fst sa1')%I)) as H. {
@@ -306,16 +292,20 @@ Proof.
        --- exact Hsrtswp1.
 Qed.
 
-Definition PMsweep (r : (I * F) -> bool) (t : PolynomialModel) : PolynomialModel :=
+Definition PMsweep (r : (I * F) -> bool) (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
   match t with
   | {| polynomial:=p; error :=e |} =>
         {| polynomial:=fst (Psweep r p); error := F.add up e (snd (Psweep r p)) |}
   end.
 
-Definition Pmodels (p : Polynomial ltbI phi F) f e := forall x, x ∈ D -> (Rabs (IPax_eval p x - f x) <= e)%R.
+Definition Pmodels (D : Ensemble X) (p : Polynomial BsI FltF) f e := 
+  forall x, x ∈ D -> (Rabs (Pax_eval p x - f x) <= e)%R.
+
+Context `{D : Ensemble X}.
+Axiom unit_dom : forall (a : I) (x : X), (x ∈ D) -> (Rabs (phi a x) <= 1)%R. 
 
 Theorem Psweep_pre_correct : forall r p f e,
-  Pmodels p f e -> Pmodels (fst (Psweep r p)) f (Psweep_ax_error r p + e).
+  Pmodels D p f e -> Pmodels D (fst (Psweep r p)) f (Psweep_ax_error r p + e).
 Proof.
   intros r p f e.
   intro H.
@@ -337,14 +327,13 @@ Proof.
        simpl; rewrite <- Heqra0; simpl.
        remember (Rabs (F.injR (snd a0)) + e) as e1.
        specialize (IHp1 e f1).
-       assert (IPax_eval (a0::p1) x - f x = IPax_eval p1 x - f1 x) as Hf1. {
+       assert (Pax_eval (a0::p1) x - f x = Pax_eval p1 x - f1 x) as Hf1. {
          rewrite -> Heqf1. simpl. ring. }
-       unfold IPax_eval in *.
        rewrite -> Pax_eval_cons in Hf1. rewrite -> Hf1.
        intros Hp1x.
        apply IHp1 in Hp1x as IHp1x.
-       assert ((Rabs (IPax_eval (fst (Psweep r p1)) x - f x) <=
-         Rabs (IPax_eval (fst (Psweep r p1)) x - f1 x) + Rabs (f1 x - f x))%R) as Hd;
+       assert ((Rabs (Pax_eval (fst (Psweep r p1)) x - f x) <=
+         Rabs (Pax_eval (fst (Psweep r p1)) x - f1 x) + Rabs (f1 x - f x))%R) as Hd;
            [apply Rabs_dist_triang|].
        assert (f1 x - f x = - (F.injR (snd a0)) * (phi (fst a0)x)) as Hy0. {
          rewrite -> Heqf1. ring. }
@@ -359,7 +348,7 @@ Proof.
              stepr (Rabs (F.injR (snd a0))*1).
              - apply Rmult_le_compat_l.
                apply Rabs_pos.
-               apply (@unit_dom I X phi D).
+               apply (unit_dom (fst a0) x).
                exact Hx.
              - now rewrite -> Rmult_1_r.
            }
@@ -373,19 +362,19 @@ Proof.
        simpl; rewrite <- Heqra0; simpl.
        specialize (IHp1 e f1).
        intro Hp0.
-       replace (F.injR (snd a0) * (phi (fst a0) x) + IPax_eval (fst (Psweep r p1)) x - f x)
-         with (IPax_eval (fst (Psweep r p1)) x - f1 x); [|rewrite -> Heqf1; ring].
+       replace (F.injR (snd a0) * (phi (fst a0) x) + Pax_eval (fst (Psweep r p1)) x - f x)
+         with (Pax_eval (fst (Psweep r p1)) x - f1 x); [|rewrite -> Heqf1; ring].
        rewrite -> Rplus_0_l.
        apply IHp1.
        rewrite -> Heqf1.
-       replace (IPax_eval p1 x - (f x - F.injR (snd a0) * (phi (fst a0) x)))
-          with (F.injR (snd a0) * (phi (fst a0) x) + IPax_eval p1 x - f x).
+       replace (Pax_eval p1 x - (f x - F.injR (snd a0) * (phi (fst a0) x)))
+          with (F.injR (snd a0) * (phi (fst a0) x) + Pax_eval p1 x - f x).
        exact Hp0.
        ring.
 Qed.
 
 
-Theorem PMsweep_correct : forall r (t : PolynomialModel) f, PMmodels D t f -> PMmodels D (PMsweep r t) f.
+Theorem PMsweep_correct : forall r (t : PolynomialModel BsI FltF) f, PMmodels D t f -> PMmodels D (PMsweep r t) f.
 Proof.
   intros r t f.
   intro H.
@@ -394,7 +383,7 @@ Proof.
   unfold PMmodels in H.
   simpl in H. simpl.
   apply Rle_trans with ((Psweep_ax_error r p) + (F.injR e)).
-  - assert (Pmodels (fst (Psweep r p)) f (Psweep_ax_error r p + (F.injR e)) ) as Hm. {
+  - assert (Pmodels D (fst (Psweep r p)) f (Psweep_ax_error r p + (F.injR e)) ) as Hm. {
       apply Psweep_pre_correct. unfold Pmodels. exact H. }
     unfold Pmodels in Hm.
     apply Hm. apply Hx.

@@ -34,17 +34,21 @@ Section Polynomial_Model_Subtract.
 
 Open Scope R_scope.
 
-Context `{I : Type}.
-Context `{ltbI : I -> I -> bool }.
-Context `{OrderI : Order I (fun i1 i2 => ltbI i1 i2 = true)}.
-Context `{lt_eq_lt_decI : let ltI := fun i1 i2 => ltbI i1 i2 = true in forall i1 i2 : I, {ltI i1 i2} + {eq i1 i2} + {ltI i2 i1}}.
-Context `{X : Type} `{phi : I -> X -> R}.
+
+Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
+Abbreviation X := I.X.
+Abbreviation phi := I.phi.
+
 Context `{D : Ensemble X}.
+Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
 
-Definition ltI :=  fun i1 i2 => ltbI i1 i2 = true.
+Open Scope I_scope.
+Infix "<" := I.lt.
+Infix "<?" := I.ltb.
 
-Fixpoint Pnegate (p : Polynomial ltbI phi F) : Polynomial ltbI phi F :=
+
+Fixpoint Pnegate (p : Polynomial BsI FltF) : Polynomial BsI FltF :=
   match p with
   | nil => nil
   | (i0,c0) :: p1 => (i0, F.neg c0) :: (Pnegate p1)
@@ -62,7 +66,7 @@ Proof.
 Qed.
 
 Proposition is_sorted_polynomial_negate : forall p,
-  is_sorted_fst ltI p -> is_sorted_fst ltI (Pnegate p).
+  I.is_sorted_fst p -> I.is_sorted_fst (Pnegate p).
 Proof.
   intros p.
   induction p as [|a0 p1].
@@ -86,7 +90,7 @@ Proof.
 Qed.
 
 
-Definition PMneg (t : @PolynomialModel I X ltbI phi F FltF) : PolynomialModel :=
+Definition PMneg (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
   {| polynomial := Pnegate t.(polynomial);
      error := t.(error) |}.
 
@@ -115,21 +119,22 @@ Proof.
       by (rewrite -> Hf1; rewrite -> F.neg_exact_spec; field).
       apply IHp1; [|exact Hx].
       intros x' Hx'.
-      replace (Pax_eval p1 x' - f1 x') with (F.injR (snd (m0, c0)) * phi (fst (m0, c0)) x' + @Pax_eval I ltbI X phi F FltF p1 x' - f x').
+      replace (Pax_eval p1 x' - f1 x') with 
+        (F.injR (snd (m0, c0)) * phi (fst (m0, c0)) x' + Pax_eval p1 x' - f x').
       apply H; exact Hx'.
       unfold f1; simpl; field.
 Qed.
 
 
 
-Definition PMsub (t1 t2 : @PolynomialModel I X ltbI phi F FltF) := PMadd t1 (PMneg t2).
+Definition PMsub (t1 t2 : PolynomialModel BsI FltF) := PMadd t1 (PMneg t2).
 
 Theorem PMsub_correct : forall t1 t2 f1 f2,
   PMmodels D t1 f1 -> PMmodels D t2 f2 -> PMmodels D (PMsub t1 t2) (fun x => f1 x - f2 x).
 Proof.
   intros t1 t2 f1 f2 H1 H2.
   unfold PMsub, Rminus.
-  apply (@PMadd_correct I ltbI OrderI lt_eq_lt_decI). 
+  apply PMadd_correct. 
   - exact H1.
   - apply PMneg_correct. exact H2.
 Qed.
