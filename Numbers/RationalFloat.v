@@ -217,6 +217,7 @@ Qed.
 Instance Rational_Float : F.Float Q :=
 {
   of_nat := (fun n => Qmake (Z.of_nat n) 1);
+  injQ := (fun q => q);
   injR := (fun q => Q2R q);
   neg := Qopp;
   abs := Qabs;

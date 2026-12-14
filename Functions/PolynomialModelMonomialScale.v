@@ -24,101 +24,119 @@
  *)
 
 
-Require Export PolynomialModels.
+
+From Stdlib Require Import Ensembles.
+From Stdlib Require Import Sets.Relations_1.
+From Stdlib Require Import NArith.
+
+Require Export Words.
+Require Import PolynomialModel.
 
 From Stdlib Require Import Lra.
 
+
 Section Polynomial_Model_Monomial_Scale.
 
+Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
+Abbreviation X := I.X.
+Abbreviation phi := I.phi.
+Abbreviation D := I.D.
+
+Open Scope I_scope.
+
+Infix "<" := I.lt.
+Infix "<?" := I.ltb.
+Infix "+" := I.add.
 
 
-Open Scope nat_scope.
-
-(* Multiply p by x^n *)
-Fixpoint Pmonomial_scale (n : nat) (p : list (nat*F)) : list (nat*F) :=
+(* Add a to each index of p *)
+Fixpoint Pmonomial_scale (a : I) (p : list (I*F)) : list (I*F) :=
     match p with
     | nil => nil
-    | fn :: p' => ( n+(fst fn) , snd fn) :: Pmonomial_scale n p'
+    | t0 :: p1 => ( a + fst t0 , snd t0) :: Pmonomial_scale a p1
     end.
 
-Lemma Pmonomial_scale_eq_nil : forall n, Pmonomial_scale n nil = nil.
+Lemma Pmonomial_scale_nil : forall n, Pmonomial_scale n nil = nil.
 Proof.
  intros; trivial.
 Qed.
 
-Lemma Pmonomial_scale_eq_cons : forall n fn p, Pmonomial_scale n (fn :: p) = (n+(fst fn) , snd fn) :: Pmonomial_scale n p.
+Lemma Pmonomial_scale_cons : forall a t0 p1, 
+  Pmonomial_scale a (t0 :: p1) = ( a + fst t0 , snd t0) :: Pmonomial_scale a p1.
 Proof.
  intros; trivial.
 Qed.
 
-Lemma Pmonomial_scale_sorted : forall n p, is_sorted_fst p -> is_sorted_fst (Pmonomial_scale n p).
+Lemma Pmonomial_scale_sorted : forall a p, 
+  I.is_sorted_fst p -> I.is_sorted_fst (Pmonomial_scale a p).
 Proof.
- intros n;
- induction p as [|a0 [|a1 p]].
+ intros a;
+ induction p as [|t0 [|t1 p2]].
   (* nil *)
   intros H; trivial.
   (* a :: nil *)
   intros H_a; constructor 2.
   (* a :: p *)
   intros H_aap.
-  assert (H_ap:is_sorted_fst (a1 :: p)); [apply is_sorted_fst_cons_inv with (fst a0,snd a0); rewrite <- (surjective_pairing); exact H_aap|].
-  rewrite Pmonomial_scale_eq_cons.
-  apply (is_sorted_fst_cons (n+(fst a0),snd a0) (Pmonomial_scale n (a1 :: p))
-                         (n+(fst a1),snd a1) ); trivial.
-   2: inversion H_aap; injection H1; intros; subst a1; trivial; apply IHp; assumption.
-   apply Nat.add_lt_mono_l; exact (is_sorted_fst_cons_lt _ _ _ H_aap).
+  assert (H_ap:I.is_sorted_fst (t1 :: p2)); [apply is_sorted_fst_cons_tail with (fst t0,snd t0); rewrite <- (surjective_pairing); exact H_aap|].
+  rewrite Pmonomial_scale_cons.
+  apply (is_sorted_fst_cons (a+(fst t0),snd t0) (Pmonomial_scale a (t1 :: p2))
+                         (a+(fst t1),snd t1) ); trivial.
+   2: inversion H_aap; injection H1; intros; subst t1; trivial; apply IHp; assumption.
+   simpl.
+   apply I.add_lt_mono_l. exact (is_sorted_fst_cons_head _ _ _ H_aap).
 Qed.
 
-Definition PMmonomial_scale (n : nat) (t : PolynomialModel F) : PolynomialModel F :=
- {| polynomial := Pmonomial_scale n t.(polynomial)
+Definition PMmonomial_scale (a : I) (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
+ {| polynomial := Pmonomial_scale a t.(polynomial)
   ; error := t.(error) |}.
 
-Close Scope nat_scope.
+Close Scope I_scope.
 
 
 Open Scope R_scope.
 
-Lemma Pmonomial_scale_ax_eval : forall (n : nat) (p : list (nat * F)) (x : R),
-               Pax_eval (Pmonomial_scale n p) x = x ^ n * Pax_eval p x.
+
+
+Lemma Pmonomial_scale_ax_eval : forall (b : I) (p : list (I * F)) (x : X),
+               Pax_eval (Pmonomial_scale b p) x = phi b x * Pax_eval p x.
 Proof.
- induction p; intros x; simpl.
-  auto.
-  ring.
-  destruct a as [m y];
-  rewrite Rmult_plus_distr_l; rewrite (IHp x); rewrite pow_add; auto.
-  ring.
+  intros b p x.
+  induction p as [|(a0,c0) p1].
+  - simpl. ring.
+  - rewrite -> Pmonomial_scale_cons.
+    rewrite -> Pax_eval_cons.
+    rewrite -> Pax_eval_cons.
+    rewrite -> IHp1; clear IHp1.
+    simpl.
+    remember (Pax_eval p1 x) as p1x; clear Heqp1x.
+    rewrite -> I.basis_add.
+    ring.
 Qed.
 
-Theorem PMmonomial_scale_correct : forall n t f, PMmodels t f ->
-     PMmodels (PMmonomial_scale n t) (fun x => (pow x n)* f(x)).
+
+Theorem PMmonomial_scale_correct : forall a t f, PMmodels D t f ->
+     PMmodels D (PMmonomial_scale a t) (fun x => (phi a x)* f(x)).
 Proof.
-  intros n t f H x hyp_x.
+  intros a t f H x Hx.
   assert (H_err_nonneg:=PMerror_nonneg t f H).
-  specialize (H x hyp_x).
-  stepl (Rabs ((pow x n)*((Pax_eval t.(polynomial) x)-(f x)))).
-    apply Rle_trans with (Rabs ((pow x n) * F.injR (error t))).
-      do 2 rewrite Rabs_mult; apply Rmult_le_compat_l;
-      [ apply Rabs_pos
-      | apply Rle_trans with (F.injR (error t)); trivial; apply Rle_abs].
-
-      rewrite Rabs_mult.
-      rewrite (Rabs_pos_eq (F.injR (error t)) H_err_nonneg).
-      stepr (1* (F.injR (error t))) by (simpl; ring).
-      apply Rmult_le_compat_r; trivial.
-      destruct hyp_x as [H1 H2].
-
-      apply Rabs_Rle_1.
-      split.
-        apply pow_Rle_l_1; trivial.
-        apply pow_Rle_r_1; trivial.
-        lra.
-  destruct t as [p e].
-  simpl in *.
+  specialize (H x Hx).
+  stepl (Rabs ((phi a x)*((Pax_eval t.(polynomial) x)-(f x)))).
+  - apply Rle_trans with (Rabs ((phi a x) * F.injR (error t))).
+    --  do 2 rewrite Rabs_mult; apply Rmult_le_compat_l;
+        [ apply Rabs_pos
+          | apply Rle_trans with (F.injR (error t)); trivial; apply Rle_abs].
+    -- rewrite Rabs_mult.
+       rewrite (Rabs_pos_eq (F.injR (error t)) H_err_nonneg).
+       stepr (1* (F.injR (error t))) by (simpl; ring).
+       apply Rmult_le_compat_r; trivial.
+       exact (I.unit_dom _ _ Hx).
+  - destruct t as [p e]. simpl in *.
   set (p_x:= Pax_eval p x) in *.
-  set (x_n_p_x:= Pax_eval (Pmonomial_scale n p) x).
+  set (x_a_p_x:= Pax_eval (Pmonomial_scale a p) x).
   f_equal.
-  assert(H_ev:x_n_p_x= (pow x n)*p_x); [subst x_n_p_x; subst p_x; simpl in *; apply Pmonomial_scale_ax_eval|].
+  assert(H_ev:x_a_p_x= (phi a x)*p_x); [subst x_a_p_x; subst p_x; simpl in *; apply Pmonomial_scale_ax_eval|].
   rewrite H_ev; ring.
 Qed.
 

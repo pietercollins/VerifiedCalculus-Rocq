@@ -64,6 +64,8 @@ Proof.
 Qed.
 
 
+Local Lemma lt_succ_pred_lt : forall m n : nat, m < S n -> m <> O -> pred m < n.
+Proof. intros [|m] n HmSn Hm0. contradiction. rewrite -> Nat.pred_succ. now apply Nat.succ_lt_mono. Qed.
 
 Record Ordinal (n : nat) := {
     val :> nat;
@@ -75,8 +77,10 @@ Definition ord {n : nat} (m : nat) (p : m < n) : Ordinal n := {| val:=m; val_lt 
 Definition ord_succ { n : nat } (k : Ordinal n) : Ordinal (S n) :=
   ord (S k.(val n)) (proj1 (Nat.succ_lt_mono k n) k.(val_lt n)).
 
+Definition ord_pred {n} (j : Ordinal (S n)) (H : j.(val _) <> 0) : Ordinal n :=
+  ord _ (lt_succ_pred_lt j n j.(val_lt _) H).
 
-Lemma ordinal_eq : forall {n:nat} (k1 k2 : Ordinal n),
+Lemma ord_eq : forall {n:nat} (k1 k2 : Ordinal n),
   k1.(val n) = k2.(val n) -> k1 = k2.
 Proof.
   intros n k1 k2.
@@ -91,13 +95,35 @@ Proof.
   reflexivity.
 Qed.
 
-Lemma ord_eq : forall {n:nat} (k1 k2 : nat) (p1 : k1<n) (p2 : k2<n),
+Lemma ord_eq_rev {n} : forall k1 k2 : Ordinal n, k1 = k2 -> k1.(val _) = k2.(val _).
+Proof. 
+  intros k1 k2 Ho.
+  rewrite -> Ho.
+  reflexivity.
+Qed.
+
+Lemma ord_neq {n} : forall k1 k2 : Ordinal n, k1.(val _) <> k2.(val _) -> k1 <> k2.
+Proof. 
+  intros k1 k2 Ho H.
+  apply Ho.
+  rewrite -> H.
+  reflexivity.
+Qed.
+
+Lemma ord_eq' : forall {n:nat} (k1 k2 : nat) (p1 : k1<n) (p2 : k2<n),
   k1 = k2 -> ord k1 p1 = ord k2 p2.
 Proof.
   intros n k1 k2 p1 p2 H.
   unfold ord.
-  apply ordinal_eq.
+  apply ord_eq.
   exact H.
+Qed.
+
+Lemma ord_succ_pred {n} (j : Ordinal (S n)) (H : j.(val _) <> 0) :
+  ord_succ (ord_pred j H) = j.
+Proof.
+  unfold ord_succ, ord_pred. destruct j as [j pj]. apply ord_eq. simpl.
+  destruct j. contradiction. now rewrite -> Nat.pred_succ.
 Qed.
 
 
@@ -117,7 +143,7 @@ Lemma wrd_at : forall {X} {n:nat} (x : Wrd n X) (k1 k2 : Ordinal n),
 Proof.
   intros X n x k1 k2 H.
   apply f_equal.
-  exact (ordinal_eq _ _ H).
+  exact (ord_eq _ _ H).
 Qed.
 
 Lemma wrd_at_eq : forall {X n k p1 p2} (w : Wrd n X), w (ord k p1) = w (ord k p2).
@@ -222,6 +248,80 @@ Proof. intros X l m n p q w. apply cast_cast_wrd with (r:=eq_trans p q). Qed.
 Lemma cast_wrd_inj : forall {X m n} (e : m = n) (w1 w2 : Wrd m X),
   cast_wrd e w1 = cast_wrd e w2 -> w1 = w2.
 Proof. intros X m n  e w1 w2. unfold cast_wrd. destruct e. tauto. Qed.
+
+
+Definition shift {X : Type} {n : nat} (w : Wrd (S n) X) : Wrd n X :=
+  fun k => w (ord_succ k).
+
+Lemma shift_at {X n} : forall (w : Wrd (S n) X) (k : Ordinal n),
+  shift w k = w (ord_succ k).
+Proof. trivial. Qed.
+
+
+
+
+Definition replace {X n} (w : Wrd n X) (j : Ordinal n) (v : X) : Wrd n X :=
+  fun (k : Ordinal n) => 
+    match Nat.eq_dec j k with 
+    | left _ => v 
+    | right _ => w k
+    end.
+
+Lemma replace_at_eq {X n} : forall (w : Wrd n X) j v k, 
+  j = k -> (replace w j v) k = v. 
+Proof. intros w j v k H. rewrite <- H. unfold replace. 
+  destruct (Nat.eq_dec j j) as [_|Hne]. reflexivity. contradiction. Qed.
+
+Lemma replace_at_neq {X n} : forall (w : Wrd n X) j v k, 
+  j <> k -> (replace w j v) k = w k. 
+Proof. intros w [j pj] v [k pk] H. unfold replace; simpl. destruct (Nat.eq_dec j k).
+  exfalso; apply H; now apply ord_eq. reflexivity. Qed.
+
+Lemma shift_replace_zero {X n} : forall (w : Wrd (S n) X) (p0 : O < S n) (v : X),
+    shift (replace w (ord 0 p0) v) = shift w.
+Proof. intros w p0 v. apply wrd_eq. intros [k pk]. 
+  unfold shift. now rewrite -> replace_at_neq. Qed.
+
+Lemma shift_replace_succ {X n} : forall (w : Wrd (S n) X) (j : Ordinal n) (v : X),
+  shift (replace w (ord_succ j) v) = replace (shift w) j v.
+Proof. intros w [j pj] v. apply wrd_eq. intros [k pk]. unfold shift. destruct (Nat.eq_dec j k) as [H|H]. 
+  repeat rewrite -> replace_at_eq. reflexivity. 
+  now apply ord_eq. unfold ord_succ; simpl. apply ord_eq; simpl. now rewrite -> H.
+  repeat rewrite -> replace_at_neq. reflexivity. now apply ord_neq. 
+  unfold ord_succ; simpl. intro Ho; apply H. apply eq_add_S. now apply (ord_eq_rev _ _ Ho). Qed.
+
+
+Definition Missing (n : nat) (j : Ordinal n) (X : Type) :=
+  { k : nat | k < n /\ k <> j } -> X.
+
+Definition inject {X n} {j : Ordinal n} (w : Missing n j X) (v : X) : Wrd n X := 
+  fun (k : Ordinal n) => match Nat.eq_dec j k with 
+  | left _ => v
+  | right Hjnek => w (exist _ _ (conj k.(val_lt _) (not_eq_sym Hjnek)))
+  end.
+Definition remove {X n} (w : Wrd n X) (j : Ordinal n) : Missing n j X :=
+  fun k => w (ord (proj1_sig k) (proj1 (proj2_sig k))).
+
+Lemma inject_remove_id {X n} : forall (w : Wrd n X) (j : Ordinal n), 
+  inject (remove w j) (w j) = w.
+Proof.
+  intros w j. apply wrd_eq. intro k.
+  remember (Nat.eq_dec j k) as b.
+  destruct b.
+  - unfold inject. rewrite <- Heqb. apply wrd_at. exact  e.
+  - unfold inject. rewrite <- Heqb. unfold remove. simpl. 
+    apply wrd_at. reflexivity.
+Qed.
+
+Lemma inject_remove_replace {X n} : forall (w : Wrd n X) (j : Ordinal n) (v : X), 
+  inject (remove w j) v = replace w j v.
+Proof.
+  intros w j v. apply wrd_eq. intro k.
+  remember (Nat.eq_dec j k) as b.
+  destruct b.
+  - unfold inject, replace. now rewrite <- Heqb. 
+  - unfold inject, remove, replace. rewrite <- Heqb. simpl. now apply wrd_at.
+Qed.
 
 
 
@@ -502,7 +602,7 @@ Proof.
     contradiction.
   - destruct kp as [k p]. unfold val in l. 
     f_equal.
-    apply ordinal_eq.
+    apply ord_eq.
     simpl.
     reflexivity.
 Qed.
@@ -735,9 +835,9 @@ Proof.
          intros k' p1 p2. apply wrd_at_eq. }
        rewrite -> IHn1'.
        apply cast_wrd_at'. 
-    -- rewrite -> cast_wrd_at'. rewrite -> cat_head'. 
+    -- rewrite -> cast_wrd_at'. rewrite -> cat_head'.
        --- rewrite <- Hkeqn. reflexivity. 
-       --- rewrite -> length_proj_list. exact Hkeqn. 
+       --- rewrite -> length_proj_list. exact Hkeqn.
 Qed.
 
 Lemma proj_to_word_list' : forall {X} (xs : nat -> X) (n : nat), 

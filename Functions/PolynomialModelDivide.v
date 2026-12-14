@@ -25,27 +25,39 @@
 
 Require Import Sum.
 
-Require Export PolynomialModels.
+Require Import PolynomialModel.
 Require Export PolynomialModelAdd.
 Require Export PolynomialModelSubtract.
 Require Export PolynomialModelScale.
 Require Export PolynomialModelMonomialScale.
 Require Export PolynomialModelMultiply.
 
+From Stdlib Require Import Ensembles.
+From Stdlib Require Import Sets.Relations_1.
 From Stdlib Require Import Recdef.
 From Stdlib Require Import Lia.
 From Stdlib Require Import Lra.
 
 Section Polynomial_Model_Divide.
 
+Context `{I : Type} `{BsI : Basis I}.
+Context `{F : Type} `{FltF : Float F}.
+Abbreviation X := I.X.
+Abbreviation phi := I.phi.
+Abbreviation D := I.D.
+
+Open Scope I_scope.
+Infix "<" := I.lt.
+Infix "<?" := I.ltb.
+Close Scope I_scope.
+
+
+
 Open Scope R_scope.
 
-Context `{F : Type} `{FltF : Float F}.
-
-
-Lemma PMmodels_approximation : forall t f f' d,
-  PMmodels t f -> (forall x, -1<=x<=1 -> Rdist (f x) (f' x) <= F.injR d) ->
-    PMmodels (PMadd t (PMerror_ball d)) f'.
+Lemma PMmodels_approximation : forall (t : PolynomialModel BsI FltF) f f' d,
+  PMmodels D t f -> (forall x, x ∈ D -> Rdist (f x) (f' x) <= F.injR d) ->
+    PMmodels D (PMadd t (PMerror_ball d)) f'.
 Proof.
   unfold PMmodels.
   intros t f f' d.
@@ -74,7 +86,7 @@ Qed.
 
 
 
-Fixpoint PMgeometric n p :=
+Fixpoint PMgeometric n (p : PolynomialModel BsI FltF) :=
   match n with
   | O => PMconstant F.unit
   | S m => PMadd (PMconstant F.unit) (PMmul p (PMgeometric m p))
@@ -82,7 +94,7 @@ Fixpoint PMgeometric n p :=
 .
 
 Theorem PMgeometric_correct : forall n t f,
-  PMmodels t f -> PMmodels (PMgeometric n t) (Fgeometric n f).
+  PMmodels D t f -> PMmodels D (PMgeometric n t) (Fgeometric n f).
 Proof.
   intros n t f H.
   induction n.
@@ -97,7 +109,7 @@ Proof.
 Qed.
 
 
-Definition PMrec (n : nat) (t : PolynomialModel F) : PolynomialModel F :=
+Definition PMrec (n : nat) (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
   let t' := PMsub (PMconstant F.unit) t in
   let d' := PMnorm t' in
   PMadd (PMgeometric n t') (PMerror_ball (F.div up (F.pow up d' (n+1)) (F.sub down F.unit d'))).
@@ -106,9 +118,9 @@ Definition PMrec (n : nat) (t : PolynomialModel F) : PolynomialModel F :=
 Definition PMunit_mig t :=
    F.injR (F.sub down F.unit (PMnorm (PMsub (PMconstant F.unit) t))).
 
-Theorem PMrec_correct : forall (n : nat) (t : PolynomialModel F) (f : R->R),
-  (PMunit_mig t > 0) -> PMmodels t f ->
-      PMmodels (PMrec n t) (fun x => / f(x)).
+Theorem PMrec_correct : forall (n : nat) (t : PolynomialModel BsI FltF) (f : X -> R),
+  (PMunit_mig t > 0) -> PMmodels D t f ->
+      PMmodels D (PMrec n t) (fun x => / f(x)).
 Proof.
   intros n t' f'.
   intros Hd H'.
@@ -125,17 +137,17 @@ Proof.
     apply Rplus_lt_reg_r with (-F.injR b).
     rewrite -> Rplus_opp_r. apply Rgt_lt. apply Hb'.
   }
-  assert (PMmodels t f) as H. {
+  assert (PMmodels D t f) as H. {
     rewrite -> Heqt. rewrite -> Heqf.
     apply PMsub_correct.
     rewrite <- F.unit_spec.
     apply PMconstant_correct.
     exact H'.
   }
-  assert (forall x, -1<=x<=1 -> Rabs (f x) <= F.injR b) as Hfb. {
+  assert (forall x, x ∈ D -> Rabs (f x) <= F.injR b) as Hfb. {
     apply PMnorm_correct. exact H.
   }
-  assert (forall x, -1<=x<=1 -> f' x > 0) as Hf0'. {
+  assert (forall x, x ∈ D -> f' x > 0) as Hf0'. {
     intros x Hx.
     replace (f' x) with (1 - f x).
     assert (f x < 1) as Hf1. {
@@ -163,12 +175,12 @@ Proof.
   clear H'.
 
   assert (0<=F.injR b) as Hb0. {
-    apply Rle_trans with (Rabs (f 0)).
+    destruct I.unit_dom_inhabited as [x Hx].
+    apply Rle_trans with (Rabs (f x)).
     apply Rabs_pos.
-    apply PMnorm_correct.
-    exact H.
-    lra.
+    exact (Hfb x Hx).
   }
+  replace (PMnorm t) with b by trivial.
   set ( e := F.div up (F.pow up b (n+1)) (F.sub down F.unit b) ).
   set (fg := fun x => Fgeometric n f x).
   set (fe := fun x => /(1-f x) - Fgeometric n f x).
@@ -181,15 +193,16 @@ Proof.
        replace (Rabs (0 - fe x)) with (Rabs (fe x)).
        2: { unfold Rminus. rewrite -> Rplus_0_l. rewrite -> Rabs_Ropp. reflexivity. }
        set (d:=F.injR b).
-       assert (forall x, -1<=x<=1 -> Rabs (fe x) <= d^(n+1)/(1-d)) as Hde. {
+       assert (forall x, x ∈ D -> Rabs (fe x) <= d^(n+1)/(1-d)) as Hde. {
          unfold fe. intros x0 Hx0. rewrite -> FRgeometric_equal. revert x0 Hx0.
          apply Fgeometric_approx.
          unfold d, b. exact Hb1.
          apply PMnorm_correct.
          exact H.
        }
+       simpl.
        apply Rle_trans with (d^(n+1)/(1-d)).
-       --- apply Hde. exact Hx.
+       --- exact (Hde x Hx). 
        --- unfold d, e.
            apply Rle_trans with ( F.injR (F.pow up b (n + 1)) / F.injR (F.sub down F.unit b) ).
            ---- apply Rmult_le_compat.
@@ -212,12 +225,12 @@ Proof.
     lra.
 Qed.
 
-Definition PMdiv n t1 t2 := PMmul t1 (PMrec n t2).
+Definition PMdiv n (t1 t2 : PolynomialModel BsI FltF) := PMmul t1 (PMrec n t2).
 
 Theorem PMdiv_correct : forall n t1 t2 f1 f2,
   (PMunit_mig t2 > 0) ->
-    PMmodels t1 f1 -> PMmodels t2 f2 ->
-      PMmodels (PMdiv n t1 t2) (fun x => f1 x / f2 x).
+    PMmodels D t1 f1 -> PMmodels D t2 f2 ->
+      PMmodels D (PMdiv n t1 t2) (fun x => f1 x / f2 x).
 Proof.
   intros n t1 t2 f1 f2 Hd H1 H2.
   unfold PMdiv, Rdiv.

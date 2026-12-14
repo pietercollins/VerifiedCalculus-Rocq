@@ -24,6 +24,9 @@
  *)
 
 
+From Stdlib Require Import NArith.
+From Stdlib Require Import QArith.
+
 From Stdlib Require Import Reals.
 From Stdlib Require Import Reals.Rbase.
 From Stdlib Require Import Reals.Rfunctions.
@@ -98,10 +101,13 @@ Module F.
 Class Float (F : Type) :=
 {
   of_nat : nat -> F;
+  injQ : F -> Q;
   injR : F -> R;
 
   null := of_nat 0;
   unit := of_nat 1;
+  of_N : N -> F := fun (i : N) => of_nat (N.to_nat i);
+
 
   F0 := null;
   F1 := unit;
