@@ -401,12 +401,6 @@ Proof.
     now apply N.le_antisymm.
 Qed.
 
-Lemma RpowN_abs_le_1 : forall (x : R) (n : N), Rabs x <= 1 -> Rabs (RpowN x n) <= 1.
-Proof. intros x n H. apply Rabs_powN_le_1. exact H. Qed.
-
-Lemma RpowN_add : forall (x : R) (n1 n2 : N), RpowN x (n1+n2)%N = RpowN x n1 * RpowN x n2.
-Proof. intros x n1 n2. now rewrite <- RpowN_add. Qed.
-
 #[export]
 Instance BsN : Basis N := {
   ltb := N.ltb;
