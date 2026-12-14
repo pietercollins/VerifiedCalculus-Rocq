@@ -28,7 +28,7 @@
 From Stdlib Require Import Ensembles.
 From Stdlib Require Import Sets.Relations_1.
 
-Require Export PolynomialModels.
+Require Import PolynomialModel.
 
 From Stdlib Require Import Recdef.
 From Stdlib Require Import Lia.
@@ -42,9 +42,7 @@ Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
 Abbreviation X := I.X.
 Abbreviation phi := I.phi.
-
-Context `{D : Ensemble X}.
-Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
+Abbreviation D := I.D.
 
 Open Scope I_scope.
 Infix "<" := I.lt.
@@ -81,7 +79,7 @@ Proof.
     intros H_a; constructor 2.
     (* a :: p *)
     intros H_aap.
-    assert (H_ap:I.is_sorted_fst (a1 :: p)); [apply is_sorted_fst_cons_inv with (fst a0, snd a0); rewrite <- (surjective_pairing); exact H_aap|].
+    assert (H_ap:I.is_sorted_fst (a1 :: p)); [apply is_sorted_fst_cons_tail with (fst a0, snd a0); rewrite <- (surjective_pairing); exact H_aap|].
   rewrite Pscal_eq_cons.
     apply (is_sorted_fst_cons (fst a0,F.mul_near c (snd a0)) (Pscal c (a1 :: p))
                          (fst a1, F.mul_near c (snd a1)) ); trivial.
@@ -146,7 +144,7 @@ Proof.
     rewrite Rabs_minus_sym.
      apply Rle_trans with (Rabs (F.injR (F.mul_near c (snd a)) - F.injR c * F.injR (snd a)) ).
      assert (Rabs (phi (fst a) x) <= 1) as H_xn. {
-        exact (unit_dom (fst a) x Hx). } 
+        exact (I.unit_dom (fst a) x Hx). } 
      stepr ((Rabs (F.injR (F.mul_near c (snd a)) - F.injR c * F.injR (snd a)))*1) by ring.
      apply Rmult_le_compat_l; trivial; apply Rabs_pos.
   unfold F.mul_up, F.mul_down, F.mul_near.

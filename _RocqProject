@@ -57,7 +57,9 @@ Numbers/FixedDyadicFloat.v
 Numbers/Bounds.v
 Numbers/Ball.v
 
-Functions/PolynomialModels.v
+Functions/PolynomialBases.v
+Functions/PolynomialModel.v
+Functions/PolynomialModelEvaluate.v
 Functions/PolynomialModelSweep.v
 Functions/PolynomialModelAdd.v
 Functions/PolynomialModelSubtract.v
@@ -67,6 +69,7 @@ Functions/PolynomialModelMultiply.v
 Functions/PolynomialModelDivide.v
 Functions/PolynomialModelUnivariateAntiderivative.v
 Functions/PolynomialModelMultivariateAntiderivative.v
+Functions/PolynomialModels.v
 
 Sets/OpenCompactOvertSets.v
 

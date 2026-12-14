@@ -27,7 +27,7 @@
 From Stdlib Require Import Ensembles.
 From Stdlib Require Import Sets.Relations_1.
 
-Require Export PolynomialModels.
+Require Import PolynomialModel.
 Require Export PolynomialModelAdd.
 
 Section Polynomial_Model_Subtract.
@@ -39,9 +39,7 @@ Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
 Abbreviation X := I.X.
 Abbreviation phi := I.phi.
-
-Context `{D : Ensemble X}.
-Axiom unit_dom : forall (i : I) (x : X), (x ∈ D) -> (Rabs (phi i x) <= 1)%R. 
+Abbreviation D := I.D.
 
 Open Scope I_scope.
 Infix "<" := I.lt.
@@ -80,12 +78,12 @@ Proof.
        apply (is_sorted_fst_cons _ _ (m1,F.neg c1)).
        --- trivial.
        --- simpl.
-           apply (is_sorted_fst_cons_lt _ _ _ Hs).
+           apply (is_sorted_fst_cons_head _ _ _ Hs).
        --- set (a1 := (m1,c1)).
            replace (m1, F.neg c1) with (fst a1, F.neg (snd a1)) by trivial.
            rewrite <- Pnegate_eq_cons.
            apply IHp1.
-           apply (is_sorted_fst_cons_inv (m0,c0)).
+           apply (is_sorted_fst_cons_tail (m0,c0)).
            exact Hs.
 Qed.
 
