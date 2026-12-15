@@ -172,10 +172,10 @@ Definition add {n : nat} (a1 a2 : MultiIndex n) : MultiIndex n :=
   fun k => (a1 k + a2 k)%N.
 
 Lemma add_comm {n : nat} : forall (a1 a2 : MultiIndex n), (add a1 a2) = (add a2 a1).
-Proof. intros a1 a2. apply wrd_eq; intro k. apply N.add_comm. Qed.
+Proof. intros a1 a2. apply Wrd.eq; intro k. apply N.add_comm. Qed.
 
 Lemma add_shift {n : nat} : forall (a1 a2 : MultiIndex (S n)) (k : Ordinal n),
-  (add (shift a1) (shift a2)) k = shift (add a1 a2) k.
+  (add (Wrd.shift a1) (Wrd.shift a2)) k = Wrd.shift (add a1 a2) k.
 Proof. trivial. Qed.
 
 Lemma add_eqb_compat_at_l {n} (a1 a2 c : Word n N) :
@@ -203,7 +203,7 @@ Proof.
 Qed.
 
 Definition succ {n} (a : Word n N) (j : Ordinal n) := 
-  replace a j (N.succ (a j)).
+  Wrd.replace a j (N.succ (a j)).
 
 Definition unit {n} (j : Ordinal n) : MultiIndex n := 
   fun k => match Nat.eq_dec k j with 
@@ -214,15 +214,15 @@ Definition unit {n} (j : Ordinal n) : MultiIndex n :=
 Lemma succ_eq_add_unit {n} (a : Word n N) (j : Ordinal n) :
   succ a j = add a (unit j).
 Proof.
-  apply wrd_eq. intro k.
+  apply Wrd.eq. intro k.
   destruct (Nat.eq_dec j k).
-  - assert (j = k) as H. { now apply ord_eq. } 
+  - assert (j = k) as H. { now apply Ord.eq. } 
     rewrite -> H.
-    unfold succ; rewrite -> replace_at_eq by reflexivity.
+    unfold succ; rewrite -> Wrd.replace_at_eq by reflexivity.
     unfold add, unit. 
     replace (N.succ (a k)) with (a k + 1)%N by now apply N.add_1_r.
     destruct (Nat.eq_dec k k). reflexivity. contradiction.
-  - unfold succ; rewrite -> replace_at_neq by now apply ord_neq.
+  - unfold succ; rewrite -> Wrd.replace_at_neq by now apply Ord.neq.
     unfold add, unit. 
     destruct (Nat.eq_dec k j). 
     apply eq_sym in e; contradiction. apply eq_sym; now apply N.add_0_r.
@@ -240,13 +240,13 @@ Fixpoint multinomial {n : nat} : (MultiIndex n) -> (Vec n R) -> R :=
   | O => fun _ _ => 1
   | S n =>
       let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
-      fun a x => (RpowN (x i0) (a i0)) * @multinomial n (shift a) (shift x)
+      fun a x => (RpowN (x i0) (a i0)) * @multinomial n (Wrd.shift a) (Wrd.shift x)
   end.
 
 Lemma multinomial_succ {n : nat} (a : MultiIndex (S n)) (x : Vec (S n) R) : 
   multinomial a x = 
     let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
-      RpowN (x i0) (a i0) * multinomial (shift a) (shift x).
+      RpowN (x i0) (a i0) * multinomial (Wrd.shift a) (Wrd.shift x).
 Proof. trivial. Qed.
 
 Lemma multinomial_basis_add {n : nat} : forall (a b : MultiIndex n) (x : Vec n R),
@@ -257,7 +257,7 @@ Proof.
   - intros a b x.
     repeat (rewrite -> multinomial_succ).
     set (i0 := ord 0 (Nat.lt_0_succ n)); simpl.
-    replace (multinomial (shift (MI.add a b)) (shift x)) with (multinomial (MI.add (shift a) (shift b)) (shift x)) by f_equal.
+    replace (multinomial (Wrd.shift (MI.add a b)) (Wrd.shift x)) with (multinomial (MI.add (Wrd.shift a) (Wrd.shift b)) (Wrd.shift x)) by f_equal.
     rewrite -> IHn.
     replace (RpowN (x i0) (MI.add a b i0)) with (RpowN (x i0) (a i0) * RpowN (x i0) (b i0)).
     -- ring.
@@ -276,7 +276,7 @@ Proof.
     -- now apply Rabs_pos.
     -- now apply Rabs_pos.
     -- apply Rabs_powN_le_1. now apply Hx.
-    -- apply IHn. unfold shift. intro k. exact (Hx (ord_succ k)).
+    -- apply IHn. unfold Wrd.shift. intro k. exact (Hx (Ord.succ k)).
 Qed.
 
 Lemma multinomial_extensional {n : nat} : forall (a1 a2 : Word n N) (x1 x2 : Vec n R),
@@ -286,15 +286,15 @@ Proof.
   - intros a1 a2 x1 x2 Ha Hx. unfold multinomial. reflexivity.
   - intros a1 a2 x1 x2 Ha Hx. rewrite -> multinomial_succ, -> multinomial_succ. simpl.
     f_equal. f_equal. now apply Hx. now apply Ha.
-    apply IHn. unfold shift; intro k; now apply Ha. unfold shift; intro k; now apply Hx.
+    apply IHn. unfold Wrd.shift; intro k; now apply Ha. unfold Wrd.shift; intro k; now apply Hx.
 Qed.
 
 Lemma multinomial_zero {n : nat } : forall (x : Vec n R), 
   multinomial (MI.zero n) x = 1.
 Proof. intros x. induction n.
   - reflexivity.
-  - rewrite -> multinomial_succ. specialize (IHn (shift x)). 
-    rewrite <- (multinomial_extensional (shift (MI.zero (S n))) _ (shift x)) in IHn by reflexivity.
+  - rewrite -> multinomial_succ. specialize (IHn (Wrd.shift x)). 
+    rewrite <- (multinomial_extensional (Wrd.shift (MI.zero (S n))) _ (Wrd.shift x)) in IHn by reflexivity.
     rewrite -> IHn, Rmult_1_r. unfold MI.zero. now rewrite -> RpowN_zero.
 Qed.
 
@@ -308,41 +308,41 @@ Proof.
     destruct j. 
     -- set (i0 := ord 0 (Nat.lt_0_succ n)).
        assert (RpowN (x i0) (a i0) = 0). {  
-         replace (x i0) with 0; [|rewrite <- Hx; now apply wrd_at_eq].
+         replace (x i0) with 0; [|rewrite <- Hx; now apply Wrd.at_eq].
          apply RpowN_0.
-         replace (a i0) with (a {| val := 0; val_lt := pj |}) by now apply wrd_at_eq.
+         replace (a i0) with (a {| val := 0; val_lt := pj |}) by now apply Wrd.at_eq.
          apply N.neq_0_lt_0. exact Ha. }
        simpl. rewrite -> H. now apply Rmult_0_l. 
-    -- assert (multinomial (shift a) (shift x) = 0). {
+    -- assert (multinomial (Wrd.shift a) (Wrd.shift x) = 0). {
          pose proof (proj2 (Nat.succ_lt_mono j n) pj) as qj.
          apply (IHn _ _ (ord j qj)).
-         - unfold shift.
-           replace (a (ord_succ (ord j qj))) with (a {| val := (S j); val_lt := pj |}) by now apply wrd_at_eq.
+         - unfold Wrd.shift.
+           replace (a (Ord.succ (ord j qj))) with (a {| val := (S j); val_lt := pj |}) by now apply Wrd.at_eq.
            exact Ha.
-         - unfold shift. rewrite <- Hx. unfold ord_succ. now apply wrd_at_eq.
+         - unfold Wrd.shift. rewrite <- Hx. unfold Ord.succ. now apply Wrd.at_eq.
        }
        rewrite -> H. now apply Rmult_0_r.
 Qed.
 
 
 Definition multinomial_missing {n : nat} {j : Ordinal n}
-  (a : Missing n j N) (x : Missing n j R) : R :=
-    multinomial (inject a 0%N) (inject x 1%R).
+  (a : Wrd.Missing n j N) (x : Wrd.Missing n j R) : R :=
+    multinomial (Wrd.inject a 0%N) (Wrd.inject x 1%R).
 
 Lemma multinomial_missing_extensional {n : nat} {j : Ordinal n} : 
-  forall (a1 a2 : Missing n j N) (x1 x2 : Missing n j R),
+  forall (a1 a2 : Wrd.Missing n j N) (x1 x2 : Wrd.Missing n j R),
     (forall k, a1 k = a2 k) -> (forall k, x1 k = x2 k) -> multinomial_missing a1 x1 = multinomial_missing a2 x2.
 Proof.
   intros a1 a2 x1 x2 Ha Hx.
   unfold multinomial_missing.
   apply multinomial_extensional.
-  - intro k. unfold inject. remember (Nat.eq_dec j k) as b. destruct b. reflexivity. now apply Ha.
-  - intro k. unfold inject. remember (Nat.eq_dec j k) as b. destruct b. reflexivity. now apply Hx.
+  - intro k. unfold Wrd.inject. remember (Nat.eq_dec j k) as b. destruct b. reflexivity. now apply Ha.
+  - intro k. unfold Wrd.inject. remember (Nat.eq_dec j k) as b. destruct b. reflexivity. now apply Hx.
 Qed.
 
 Lemma multinomial_missing_remove {n : nat} (j : Ordinal n) : 
   forall (a : Word n N) (x : Word n R),
-    multinomial_missing (remove a j) (remove x j) * RpowN (x j) (a j) = multinomial a x.
+    multinomial_missing (Wrd.remove a j) (Wrd.remove x j) * RpowN (x j) (a j) = multinomial a x.
 Proof.
   unfold multinomial_missing.
   induction n.
@@ -350,23 +350,23 @@ Proof.
   - intros a x. rewrite -> multinomial_succ, multinomial_succ.
     simpl. destruct (Nat.eq_dec j 0) as [Hjeq0|Hjne0].
     -- set (i0 := ord 0 (Nat.lt_0_succ n)).
-       assert (j = i0) as H. { now apply ord_eq. }
+       assert (j = i0) as H. { now apply Ord.eq. }
        rewrite -> H.
-       repeat (rewrite -> inject_remove_replace).
-       repeat rewrite -> replace_at_eq by now apply ord_eq.
-       repeat rewrite -> shift_replace_zero. rewrite -> RpowN_zero, Rmult_1_l.
+       repeat (rewrite -> Wrd.inject_remove_replace).
+       repeat rewrite -> Wrd.replace_at_eq by now apply Ord.eq.
+       repeat rewrite -> Wrd.shift_replace_zero. rewrite -> RpowN_zero, Rmult_1_l.
        rewrite -> Rmult_comm; f_equal.
     -- set (i0 := ord 0 (Nat.lt_0_succ n)).
-       assert (j <> i0) as H. { now apply ord_neq. }
-       repeat (rewrite -> inject_remove_replace).
-       repeat rewrite -> replace_at_neq by exact H.
-       set (k := ord_pred j Hjne0).
-       assert (j = ord_succ k) as HjSk. { 
-         apply eq_sym. now apply ord_succ_pred. }
+       assert (j <> i0) as H. { now apply Ord.neq. }
+       repeat (rewrite -> Wrd.inject_remove_replace).
+       repeat rewrite -> Wrd.replace_at_neq by exact H.
+       set (k := Ord.pred j Hjne0).
+       assert (j = Ord.succ k) as HjSk. { 
+         apply eq_sym. now apply Ord.succ_pred. }
        rewrite -> HjSk.
-       repeat rewrite -> shift_replace_succ.
-       specialize (IHn k (shift a) (shift x)).
-       repeat rewrite -> inject_remove_replace in IHn.
+       repeat rewrite -> Wrd.shift_replace_succ.
+       specialize (IHn k (Wrd.shift a) (Wrd.shift x)).
+       repeat rewrite -> Wrd.inject_remove_replace in IHn.
        rewrite <- IHn; clear IHn.
        now rewrite -> Rmult_assoc.
 Qed.
@@ -430,7 +430,7 @@ Proof.
     -- now apply Rabs_pos. 
     -- now apply Rabs_pos. 
     -- apply Rabs_powN_le_1. now apply Hx.
-    -- apply IHn. unfold shift. intro k. now apply Hx.
+    -- apply IHn. unfold Wrd.shift. intro k. now apply Hx.
 Qed.
 
 Lemma Rn_basis_add {n : nat} : forall (a1 a2 : MultiIndex n) (x : Vec n R), 
@@ -440,7 +440,7 @@ Proof.
   - intros a1 a2 x. unfold multinomial. now rewrite -> Rmult_1_r.
   - intros a1 a2 x. rewrite -> multinomial_succ.
     simpl. set (i0 := ord 0 (Nat.lt_0_succ n)).
-    replace (shift (MI.add a1 a2)) with (MI.add (shift a1) (shift a2)) by reflexivity.
+    replace (Wrd.shift (MI.add a1 a2)) with (MI.add (Wrd.shift a1) (Wrd.shift a2)) by reflexivity.
     rewrite -> IHn.
     unfold MI.add.
     rewrite -> RpowN_add.

@@ -328,7 +328,7 @@ Qed.
 Lemma proj1_eq {M} {Monad_M : Monad M} : 
   forall {X : Type} (F : forall n, Word n X -> M X) (Finf : M (Sequence X)),
     (is_infinite_skew_product F Finf) -> 
-      (Mlift (proj 1) Finf = Mlift (fun x => fun kp => x) (F 0 null_wrd)).
+      (Mlift (Wrd.proj 1) Finf = Mlift (fun x => fun kp => x) (F 0 Wrd.null)).
 Proof.
   unfold is_infinite_skew_product.
   intros X F Finf.
@@ -344,8 +344,8 @@ Proof.
   intro x0.
   rewrite -> Mleft_identity.
   f_equal.
-  apply wrd_1_eq.
-  unfold wlcons, cat.
+  apply Wrd.eq_1.
+  unfold wlcons, Wrd.cat.
   reflexivity.
 Qed.
 
@@ -353,8 +353,8 @@ Qed.
 Lemma proj2_eq {M} {Monad_M : Monad M} : 
   forall {X : Type} (F : forall n, Word n X -> M X) (Finf : M (Sequence X)),
     is_infinite_skew_product F Finf ->
-      (Mlift (proj 2) Finf = 
-        Mlift (wlcons 1) (Mright_skew (Mlift (fun x => fun kp => x) (F 0 null_wrd)) (F 1))).
+      (Mlift (Wrd.proj 2) Finf = 
+        Mlift (wlcons 1) (Mright_skew (Mlift (fun x => fun kp => x) (F 0 Wrd.null)) (F 1))).
 Proof.
   intros X F Finf H.
   rewrite <- (proj1_eq F Finf H).
@@ -384,18 +384,18 @@ Proof.
   specialize (H X).
   specialize (H F).
   destruct H as [Finf H].
-  assert ( forall {X} (xs : nat -> X), proj 1 xs = fun kp => xs 0) as Hpr1. {
-    intros X' xs. apply wrd_1_eq. rewrite -> proj_at. reflexivity. }
-  assert ( forall (xs : nat -> X), proj 2 xs = fun kp => xs (val 2 kp) ) as Hpr2. {
-    intros xs. unfold proj. reflexivity. }
+  assert ( forall {X} (xs : nat -> X), Wrd.proj 1 xs = fun kp => xs 0) as Hpr1. {
+    intros X' xs. apply Wrd.eq_1. rewrite -> Wrd.proj_at. reflexivity. }
+  assert ( forall (xs : nat -> X), Wrd.proj 2 xs = fun kp => xs (val 2 kp) ) as Hpr2. {
+    intros xs. unfold Wrd.proj. reflexivity. }
   set ( S1 := fun x0:X => True).
   set ( S2 := fun x01:X*X => (fst x01=true)).
-  assert (Mlift (proj 1) Finf = Mlift (fun x0:X => fun kp => x0) S1 ) as Hs1. {
+  assert (Mlift (Wrd.proj 1) Finf = Mlift (fun x0:X => fun kp => x0) S1 ) as Hs1. {
     rewrite -> (proj1_eq F Finf H).
     unfold F, S1.
     reflexivity.
   }
-  assert (Mlift (proj 2) Finf = Mlift (fun x01:X*X => cat (cat null_wrd (fst x01)) (snd x01)) S2 ) as Hs2.  {
+  assert (Mlift (Wrd.proj 2) Finf = Mlift (fun x01:X*X => Wrd.cat (Wrd.cat Wrd.null (fst x01)) (snd x01)) S2 ) as Hs2.  {
     rewrite -> (proj2_eq F Finf H).
     unfold Ensemble_Monad.
     unfold Mright_skew, Mlift, Mbind, Mpure.
@@ -421,22 +421,22 @@ Proof.
          unfold wlcons.
          simpl.
          f_equal.
-         apply (wrd_1_eq).
-         unfold cat. 
+         apply (Wrd.eq_1).
+         unfold Wrd.cat. 
          reflexivity.
          
     - intro Hx01.
       destruct Hx01 as [[x0 x1] [Hs2 Hxw]].
       simpl in Hxw.
-      exists (cat null_wrd x0, x1).
+      exists (Wrd.cat Wrd.null x0, x1).
       split.
-      -- exists (cat null_wrd x0).
+      -- exists (Wrd.cat Wrd.null x0).
          split.
          --- exists x0.
              split.
              ---- unfold F.
                   trivial.
-             ----apply wrd_1_eq. unfold cat. reflexivity.
+             ----apply Wrd.eq_1. unfold Wrd.cat. reflexivity.
          --- exists x1.
              split.
              ---- unfold S2 in Hs2.
@@ -444,14 +444,14 @@ Proof.
                   rewrite -> Hs2.
                   unfold F.
                   unfold element, In.
-                  unfold cat, null_wrd. 
+                  unfold Wrd.cat, Wrd.null. 
                   simpl.
                   trivial.
              ---- reflexivity.
       -- simpl.
          exact Hxw.
     }
-    assert (Mlift (restr 1 (PeanoNat.Nat.le_succ_diag_r 1)) (Mlift (proj 2) Finf) = Mlift (proj 1) Finf) as Hx21. {
+    assert (Mlift (Wrd.restr 1 (PeanoNat.Nat.le_succ_diag_r 1)) (Mlift (Wrd.proj 2) Finf) = Mlift (Wrd.proj 1) Finf) as Hx21. {
       apply Mlift_compose. }
     revert Hx21.
     rewrite -> Hs1.
@@ -466,18 +466,18 @@ Proof.
       exact Hs2c.
     }
     apply Hsne.
-    exists (cat null_wrd false).
+    exists (Wrd.cat Wrd.null false).
     split.
     - unfold S2.
       simpl.
       unfold singleton, image.
       intros [x [Hxt Hxf]].
       rewrite -> Hxt in Hxf.
-      rewrite -> restr_cat_id in Hxf.
+      rewrite -> Wrd.restr_cat_id in Hxf.
       set (k0 := ord 0 PeanoNat.Nat.lt_0_1). 
       assert (forall {X Y} (x : X) (f1 f2 : X -> Y), f1 = f2 -> f1 x = f2 x) as Heqf. {
         intros X' Y' x' f1 f2 e. rewrite <- e. reflexivity. }
-      set (c := Heqf _ _ k0 (cat null_wrd false) _ Hxf). 
+      set (c := Heqf _ _ k0 (Wrd.cat Wrd.null false) _ Hxf). 
       discriminate c.
     - unfold S1.
       simpl.
@@ -485,7 +485,7 @@ Proof.
       exists false.
       split.
       -- trivial.
-      -- apply wrd_1_eq. reflexivity.
+      -- apply Wrd.eq_1. reflexivity.
 Qed.
 
 

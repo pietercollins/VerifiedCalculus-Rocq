@@ -193,13 +193,13 @@ Fixpoint Vmultinomial {n : nat} : (MultiIndex n) -> (Vec n (Bounds F)) -> (Bound
   | O => fun _ _ => bounds F.unit F.unit
   | S n =>
       let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
-      fun a x => Bnds.mul (Bnds.powN (x i0) (a i0)) (@Vmultinomial n (shift a) (shift x))
+      fun a x => Bnds.mul (Bnds.powN (x i0) (a i0)) (@Vmultinomial n (Wrd.shift a) (Wrd.shift x))
   end.
 
 Lemma Vmultinomial_succ {n : nat} (a : MultiIndex (S n)) (x : Vec (S n) (Bounds F)) : 
   Vmultinomial a x = 
     let i0 : Ordinal (S n) := ord O (Nat.lt_0_succ n) in
-      Bnds.mul (Bnds.powN (x i0) (a i0)) (@Vmultinomial n (shift a) (shift x)).
+      Bnds.mul (Bnds.powN (x i0) (a i0)) (@Vmultinomial n (Wrd.shift a) (Wrd.shift x)).
 Proof. trivial. Qed.
 
 
@@ -216,7 +216,7 @@ Proof.
     apply Bnds.mul_correct.
     -- apply Bnds.powN_correct.
        exact (Hx i0).
-    -- apply IHn. unfold shift. intro i. exact (Hx (ord_succ i)).
+    -- apply IHn. unfold Wrd.shift. intro i. exact (Hx (Ord.succ i)).
 Qed.
 
 

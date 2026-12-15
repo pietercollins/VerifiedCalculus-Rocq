@@ -281,30 +281,35 @@ Qed.
 
 
 
+
+
+Abbreviation restr_word := Wrd.restr.
+Abbreviation cast_word := Wrd.cast.
+
 Definition is_word_choice_sequence {X : Type} (f : forall n, Word n X -> X -> Prop) (xs : nat -> X) :=
-  forall n, (f n (proj_word n xs)) (xs n).
+  forall n, (f n (Wrd.proj n xs)) (xs n).
 
 Definition is_word_chosable {X : Type} (f : forall n, Word n X -> X -> Prop) :=
   forall n xw, exists x, f n xw x.
 
 Definition is_choice_word {X : Type} (f : forall n, Word n X -> X -> Prop) {n : nat} (xw : Word n X) :=
-  forall m (p : m < n), f m (restr m (Nat.lt_le_incl _ _ p) xw) (xw (ord m p)).
+  forall m (p : m < n), f m (restr_word m (Nat.lt_le_incl _ _ p) xw) (xw (ord m p)).
 
 Proposition word_dependent_choice_from : forall {X:Type} (f : forall n, Word n X -> X -> Prop) {n : nat} (xw : Word n X),
-  is_word_chosable f -> is_choice_word f xw -> (exists xs : nat -> X, (proj_word n xs = xw) /\ is_word_choice_sequence f xs).
+  is_word_chosable f -> is_choice_word f xw -> (exists xs : nat -> X, (Wrd.proj n xs = xw) /\ is_word_choice_sequence f xs).
 Proof.
   intros X f n xw.
-  assert (forall {n1 n2 : nat} (e : n1=n2) w1 x1 w2 x2, cast_wrd e w1 = w2 -> x1 = x2 -> f n1 w1 x1 -> f n2 w2 x2) as Hfeq. {
-    intros n1 n2 e w1 w2 x1 x2 Hw Hx. rewrite <- Hw, <- Hx. unfold cast_wrd. destruct e. tauto. }
-  assert (forall {n1 n2 : nat} (e : n1=n2) w1 w2 x, cast_wrd e w1 = w2 -> f n1 w1 x -> f n2 w2 x) as Hfeq'. {
+  assert (forall {n1 n2 : nat} (e : n1=n2) w1 x1 w2 x2, cast_word e w1 = w2 -> x1 = x2 -> f n1 w1 x1 -> f n2 w2 x2) as Hfeq. {
+    intros n1 n2 e w1 w2 x1 x2 Hw Hx. rewrite <- Hw, <- Hx. unfold cast_word. destruct e. tauto. }
+  assert (forall {n1 n2 : nat} (e : n1=n2) w1 w2 x, cast_word e w1 = w2 -> f n1 w1 x -> f n2 w2 x) as Hfeq'. {
     intros n1 n2 e w1 w2 x Hw. exact (Hfeq n1 n2 e w1 x w2 x Hw (eq_refl x)). }
   intros Hf Hxw.
-  set (fl := fun xl => f (length xl) (list_to_word xl)).
+  set (fl := fun xl => f (length xl) (Wrd.list_to_word xl)).
   assert (is_chosable fl) as Hfl. {  
     unfold is_word_chosable in Hf.
     unfold is_chosable.
     intros xl'.
-    set (xw' := list_to_word xl').
+    set (xw' := Wrd.list_to_word xl').
     specialize (Hf _ xw').
     destruct Hf as [x Hfx].
     exists x.
@@ -312,39 +317,39 @@ Proof.
     unfold xw' in Hfx.
     exact Hfx.
   }
-  set (xl := word_to_list xw).
+  set (xl := Wrd.word_to_list xw).
   assert (is_choice_list fl xl) as Hfxl. {
     generalize Hxw.
     clear Hxw.
     intros Hxw.
     induction n.
-    - unfold xl, word_to_list, is_choice_list. tauto.
+    - unfold xl, Wrd.word_to_list, is_choice_list. tauto.
     - unfold xl. 
       unfold fl.
-      rewrite -> word_to_list_succ.
+      rewrite -> Wrd.word_to_list_succ.
       apply is_choice_list_cons. split.
       -- unfold is_choice_word in Hxw.
          specialize (Hxw n (Nat.lt_succ_diag_r n)).
          set (xn := xw (ord n (Nat.lt_succ_diag_r n))) in *.
-         set (n' := length (word_to_list (restr n (Nat.le_succ_diag_r n) xw))).
-         set (xt := (list_to_word (word_to_list (restr n (Nat.le_succ_diag_r n) xw)))).
-         assert (n = n') as Hneqn'. { unfold n'. rewrite -> word_to_list_length. reflexivity. }
-         apply (Hfeq n n' Hneqn' (restr n (Nat.lt_le_incl n (S n) (Nat.lt_succ_diag_r n)) xw) xn); [|reflexivity|apply Hxw].
+         set (n' := length (Wrd.word_to_list (restr_word n (Nat.le_succ_diag_r n) xw))).
+         set (xt := (Wrd.list_to_word (Wrd.word_to_list (Wrd.restr n (Nat.le_succ_diag_r n) xw)))).
+         assert (n = n') as Hneqn'. { unfold n'. rewrite -> Wrd.word_to_list_length. reflexivity. }
+         apply (Hfeq n n' Hneqn' (Wrd.restr n (Nat.lt_le_incl n (S n) (Nat.lt_succ_diag_r n)) xw) xn); [|reflexivity|apply Hxw].
          unfold xt.
-         rewrite -> word_to_list_to_word_id'.
-         apply cast_wrd_eq.
+         rewrite -> Wrd.word_to_list_to_word_id'.
+         apply Wrd.cast_eq.
          intros k p1 p2 kp1 kp2.
-         rewrite -> (restr_eq _ (Nat.le_succ_diag_r n)).
-         f_equal. apply ord_eq. reflexivity. 
+         rewrite -> (Wrd.restr_eq _ (Nat.le_succ_diag_r n)).
+         f_equal. apply Ord.eq. reflexivity. 
       -- apply IHn. unfold is_choice_word in *.
          intros m p.
          specialize (Hxw m (Nat.lt_trans _ _ _ p (Nat.lt_succ_diag_r n))).
-         apply (Hfeq _ _ (eq_refl m) (restr m (Nat.lt_le_incl m (S n) (Nat.lt_trans m n (S n) p (Nat.lt_succ_diag_r n))) xw) (xw (ord m (Nat.lt_trans m n (S n) p (Nat.lt_succ_diag_r n))))).
-         --- rewrite -> restr_restr. 
-             rewrite -> cast_wrd_restr. 
-             apply restr_eq.
-         --- rewrite -> restr_at.
-             apply wrd_at_eq. 
+         apply (Hfeq _ _ (eq_refl m) (Wrd.restr m (Nat.lt_le_incl m (S n) (Nat.lt_trans m n (S n) p (Nat.lt_succ_diag_r n))) xw) (xw (ord m (Nat.lt_trans m n (S n) p (Nat.lt_succ_diag_r n))))).
+         --- rewrite -> Wrd.restr_restr. 
+             rewrite -> Wrd.cast_restr. 
+             apply Wrd.restr_eq.
+         --- rewrite -> Wrd.restr_at.
+             apply Wrd.at_eq. 
          --- apply Hxw.
   }
   assert (exists xs : nat -> X, proj_list (length xl) xs = xl /\ is_choice_sequence fl xs) as Exs. {
@@ -355,20 +360,20 @@ Proof.
   destruct Exs as [xs [Hpxs Hfxs]].
   exists xs.
   split.
-  - rewrite <- (word_to_list_to_word_id xw).
+  - rewrite <- (Wrd.word_to_list_to_word_id xw).
     apply eq_sym.
-    rewrite <- (@proj_to_word_list X xs n n (length_proj_list xs n)).
-    apply cast_list_to_wrd_eq.
-    replace (word_to_list xw) with xl; [|unfold xl; reflexivity].
+    rewrite <- (@Wrd.proj_to_word_list X xs n n (length_proj_list xs n)).
+    apply Wrd.cast_list_to_wrd_eq.
+    replace (Wrd.word_to_list xw) with xl; [|unfold xl; reflexivity].
     replace (length xl) with n in Hpxs.
     -- symmetry. exact Hpxs.
-    -- unfold xl. symmetry. apply word_to_list_length.
+    -- unfold xl. symmetry. apply Wrd.word_to_list_length.
   - unfold is_word_choice_sequence.
     unfold is_choice_sequence in Hfxs.
     intros m. specialize (Hfxs m).
     unfold fl in Hfxs.
-    apply (Hfeq (length (proj_list m xs)) m (length_proj_list xs m) (list_to_word (proj_list m xs)) (xs m)).
-    -- apply proj_to_word_list'.
+    apply (Hfeq (length (proj_list m xs)) m (length_proj_list xs m) (Wrd.list_to_word (proj_list m xs)) (xs m)).
+    -- apply Wrd.proj_to_word_list'.
     -- reflexivity.
     -- exact Hfxs.
 Qed.

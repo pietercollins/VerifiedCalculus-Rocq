@@ -37,6 +37,8 @@ Require Import IntAddenda.
 Open Scope N_scope.
 
 
+Import Words.Wrd(shift).
+
 Definition MultiIndex (n : nat) := Word n N.
 
 Module MI.
@@ -47,7 +49,7 @@ Definition add {n : nat} (a1 a2 : MultiIndex n) : MultiIndex n :=
   fun k => (a1 k + a2 k).
 
 Lemma add_comm {n : nat} : forall (a1 a2 : MultiIndex n), (add a1 a2) = (add a2 a1).
-Proof. intros a1 a2. apply wrd_eq; intro k. apply N.add_comm. Qed.
+Proof. intros a1 a2. apply Wrd.eq; intro k. apply N.add_comm. Qed.
 
 Lemma add_shift {n : nat} : forall (a1 a2 : MultiIndex (S n)) (k : Ordinal n),
   (add (shift a1) (shift a2)) k = shift (add a1 a2) k.
@@ -78,7 +80,7 @@ Proof.
 Qed.
 
 Definition succ {n} (a : MultiIndex n) (j : Ordinal n) := 
-  replace a j (N.succ (a j)).
+  Wrd.replace a j (N.succ (a j)).
 
 Definition unit {n} (j : Ordinal n) : MultiIndex n := 
   fun k => match Nat.eq_dec k j with 
@@ -89,15 +91,15 @@ Definition unit {n} (j : Ordinal n) : MultiIndex n :=
 Lemma succ_eq_add_unit {n} (a : MultiIndex n) (j : Ordinal n) :
   succ a j = add a (unit j).
 Proof.
-  apply wrd_eq. intro k.
+  apply Wrd.eq. intro k.
   destruct (Nat.eq_dec j k).
-  - assert (j = k) as H. { now apply ord_eq. } 
+  - assert (j = k) as H. { now apply Ord.eq. } 
     rewrite -> H.
-    unfold succ; rewrite -> replace_at_eq by reflexivity.
+    unfold succ; rewrite -> Wrd.replace_at_eq by reflexivity.
     unfold add, unit. 
     replace (N.succ (a k)) with (a k + 1)%N by now apply N.add_1_r.
     destruct (Nat.eq_dec k k). reflexivity. contradiction.
-  - unfold succ; rewrite -> replace_at_neq by now apply ord_neq.
+  - unfold succ; rewrite -> Wrd.replace_at_neq by now apply Ord.neq.
     unfold add, unit. 
     destruct (Nat.eq_dec k j). 
     apply eq_sym in e; contradiction. apply eq_sym; now apply N.add_0_r.
@@ -204,7 +206,7 @@ Qed.
 Lemma lex_lt_eq_lt_dec {n} : forall (a1 a2 : MultiIndex n), {lexicographic_lt a1 a2} + {a1=a2} + {lexicographic_lt a2 a1}.
 Proof.
   induction n.
-  - left; right. now apply wrd_0_eq.
+  - left; right. now apply Wrd.eq_0.
   - intros a1 a2.
     set (i0 := ord 0 (Nat.lt_0_succ n)).
     remember (a1 i0 <? a2 i0)%N as b12 eqn:Hb12; apply eq_sym in Hb12.
@@ -219,14 +221,14 @@ Proof.
        apply N.eqb_eq in H0.
        destruct (IHn (shift a1) (shift a2)). destruct s.
        --- left; left. rewrite -> lex_lt_spec; simpl. right. split. exact H0. exact l.
-       --- left; right. apply wrd_eq. intro j. destruct (Nat.eq_dec j i0).
-           assert (j = i0) as H. { now apply ord_eq. } 
+       --- left; right. apply Wrd.eq. intro j. destruct (Nat.eq_dec j i0).
+           assert (j = i0) as H. { now apply Ord.eq. } 
            rewrite -> H. exact H0.
-           set (k := ord_pred j n0).
-           assert (ord_succ k = j) as Hjk. { now apply ord_succ_pred. }
+           set (k := Ord.pred j n0).
+           assert (Ord.succ k = j) as Hjk. { now apply Ord.succ_pred. }
            rewrite <- Hjk. 
            assert (forall k, (shift a1) k = (shift a2) k) as Hsk. { now rewrite -> e. }
-           rewrite <- shift_at. rewrite -> e. now rewrite -> shift_at.
+           rewrite <- Wrd.shift_at. rewrite -> e. now rewrite -> Wrd.shift_at.
         --- right. rewrite -> lex_lt_spec; simpl. right. split. exact (eq_sym H0). exact l.
 Qed.
 

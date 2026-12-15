@@ -48,6 +48,9 @@ Require Export EnsembleMonad.
 
 Section EnsembleMonads.
 
+Local Definition cast {A B : Type} (p : A = B) (a : A) : B :=
+  match p in _ = E return E with | eq_refl => a end.
+
 Record InhabitedEnsemble {A:Type} : Type :=
 {
   ensmbl :> Ensemble A;
@@ -156,6 +159,9 @@ Definition lt_succ_diag_r := PeanoNat.Nat.lt_succ_diag_r.
 Definition le_succ_diag_r := PeanoNat.Nat.le_succ_diag_r.
 Definition lt_ge_cases := PeanoNat.Nat.lt_ge_cases.
 
+Import Wrd(eq,at_eq,eq_at,cast,cast_eq,cast_id,cast_id',cast_id'',cast_cast,cast_cast',shift,proj,proj_at).
+Import Wrd(restr,restr_eq,restr_at,restr_id,restr_eq',restr_cast,cast_restr,restr_cast_eq,restr_restr,restr_restr').
+
 Lemma restr_wrds_shft : forall {X} {l} (xw : forall n, Word (l+n) X)
     (m n1 n2 : nat) (q1 : m<=l+n1) (q2 : m<=l+n2) (e : n1 = n2),
   restr m q1 (xw n1) = restr m q2 (xw n2).
@@ -173,28 +179,28 @@ Proof.
   apply restr_eq.
 Qed.
 
-Lemma cast_wrd_pred_id : forall {X} (A : forall n, Word n X -> Prop) {m n : nat} (p : m = n) (w : Word m X),
-  A n (cast_wrd p w) = A m w.
-Proof. intros X A m n p w. unfold cast_wrd, cast. rewrite <- p. reflexivity. Qed.
+Lemma cast_pred_id : forall {X} (A : forall n, Word n X -> Prop) {m n : nat} (p : m = n) (w : Word m X),
+  A n (cast p w) = A m w.
+Proof. intros X A m n p w. unfold cast, cast. rewrite <- p. reflexivity. Qed.
 
 Lemma wrd_seq_eq : forall {X:Type} {n n1 n2 : nat} (f:nat->nat) (e:n1=n2) {e1:f n1=n} {e2:f n2=n}
-  (xws : forall n, Word (f n) X), cast_wrd e1 (xws n1) = cast_wrd e2 (xws n2).
+  (xws : forall n, Word (f n) X), cast e1 (xws n1) = cast e2 (xws n2).
 Proof.
   intros X n n1 n2 f e.
   rewrite <- e.
   intros e1 e2 xws.
-  apply cast_wrd_eq.
+  apply cast_eq.
   intros k p1 p2 kp1 kp2.
-  f_equal. apply ord_eq. reflexivity.
+  f_equal. apply Ord.eq. reflexivity.
 Qed.
 
 Lemma wrd_seq_id : forall {X:Type} {n1 n2 : nat} (f:nat->nat) {e:n1=n2} {ef:f n1 = f n2}
-  (xws : forall n, Word (f n) X), cast_wrd ef (xws n1) = (xws n2).
+  (xws : forall n, Word (f n) X), cast ef (xws n1) = (xws n2).
 Proof.
   intros X n1 n2 f e.
   rewrite <- e.
   intros ef xws.
-  apply cast_wrd_id'.
+  apply cast_id'.
 Qed.
 
 
@@ -322,7 +328,7 @@ Proof.
       assert (n + S k = S (n+k)) as e by lia.
       apply restr_eq' with (e:=e).
       rewrite <- e.
-      apply cast_wrd_id.
+      apply cast_id.
   }
   assert (forall n m (p:n<=m), restr n p (xws m) = xws n) as H'. {
     intros n m p.
@@ -333,7 +339,7 @@ Proof.
     apply H.
   }
   intro n.
-  apply wrd_eq.
+  apply eq.
   destruct kp as [k p].
   rewrite -> proj_at.
   unfold diagonal.
@@ -341,11 +347,10 @@ Proof.
   assert (S k <= n) as p' by lia.
   rewrite <- (H' (S k) n p').
   rewrite -> restr_at.
-  apply wrd_at.
+  apply eq_at.
   unfold ord.
   trivial.
 Qed.
-
 
 Proposition word_sequence_exists :
   forall {X} (A : forall n, Ensemble (Word n X)) {m} (xm : Word m X),
@@ -358,7 +363,7 @@ Proof.
   set (B := sigT (fun n => @sig (Word n X) (A n))).
   set (R := fun (x y : B) => let nx := projT1 x in let ny := projT1 y in
          ny = S nx /\ forall (e : ny = S nx), proj1_sig (projT2 x) = restr nx (le_succ_diag_r nx)
-          (cast_wrd e (proj1_sig (projT2 y)))).
+          (cast e (proj1_sig (projT2 y)))).
   assert (forall x, exists y, R x y) as HR. { 
     unfold R. clear R.
     intros x. destruct x as [n [x HAx]].
@@ -367,7 +372,7 @@ Proof.
     exists y'. unfold y'. clear y'. simpl.
     split.
     - reflexivity.
-    - intro e. rewrite <- Hry. rewrite -> restr_cast_wrd. apply restr_eq.
+    - intro e. rewrite <- Hry. rewrite -> restr_cast. apply restr_eq.
   }
   set (xm' := existT (fun n => @sig (Word n X) (A n)) m (exist _ xm HAxm) : B).
   set (Hfdc := functional_dependent_choice R HR xm'). 
@@ -378,7 +383,7 @@ Proof.
     - specialize (Hxs' n). unfold R in Hxs'. destruct Hxs' as [Hxs' _].
       rewrite -> Hxs'. rewrite -> IHn. lia.
   }
-  set (xmws := fun n => (cast_wrd (Hxsatn n) (proj1_sig (projT2 (xs' n))))).
+  set (xmws := fun n => (cast (Hxsatn n) (proj1_sig (projT2 (xs' n))))).
   assert (forall n, n <= m + (n-m)) as add_sub_ge by lia.
   assert (forall n, m + n <= m + S n) as add_succ_le by lia.
   set (xws := fun n => restr n (add_sub_ge n) (xmws (n-m))).
@@ -394,9 +399,9 @@ Proof.
     rewrite -> Hxs'.
     simpl.
     set (x := proj1_sig (projT2 (xs' (S n)))).
-    rewrite -> cast_wrd_restr.
-    rewrite -> restr_cast_wrd.
-    rewrite -> restr_cast_wrd.
+    rewrite -> cast_restr.
+    rewrite -> restr_cast.
+    rewrite -> restr_cast.
     apply restr_eq.
   }
   assert (forall n, restr n (le_succ_diag_r n) (xws (S n)) = xws n) as Hrestrxws. {
@@ -415,13 +420,13 @@ Proof.
     lia.
   }
   assert (m+0=m) as emp0 by lia.
-  assert (cast_wrd emp0 (xmws 0) = xm) as Hxm0. {
-    unfold xmws. rewrite -> cast_cast_wrd'. 
+  assert (cast emp0 (xmws 0) = xm) as Hxm0. {
+    unfold xmws. rewrite -> cast_cast'. 
     replace xm with (proj1_sig (projT2 xm')).
-    apply cast_wrd_id''.
+    apply cast_id''.
     rewrite -> Hxm'.
     intros k p1 p2 kp1 kp2. 
-    f_equal. apply ord_eq. reflexivity.
+    f_equal. apply Ord.eq. reflexivity.
     unfold xm'. reflexivity.
   }
   assert (forall n (p:n<=m), xws n = restr n p xm) as Hrestrxm. {
@@ -430,9 +435,9 @@ Proof.
     assert (n-m = 0) as e0. lia.
     apply (restr_eq' e).
     rewrite <- Hxm0.
-    apply cast_wrd_eq.
+    apply cast_eq.
     rewrite -> e0.
-    intros k p1 p2 kp1 kp2. f_equal. apply ord_eq. reflexivity.
+    intros k p1 p2 kp1 kp2. f_equal. apply Ord.eq. reflexivity.
   }
   assert (forall n (p:n>=m), m+(n-m)=n) as Hmnmeqn by lia.
   assert (forall n, proj n xs = xws n) as Hdiag. { 
@@ -489,11 +494,11 @@ Proof.
        rewrite -> diagonal_eq.
        unfold xws. 
        assert (m+(n-m)=n) as e by lia.
-       rewrite -> (restr_cast_wrd_eq e).
+       rewrite -> (restr_cast_eq e).
        unfold xmws.
        set (Axm := (proj2_sig (projT2 (xs' (n - m))))).
-       rewrite -> cast_wrd_pred_id.
-       rewrite -> cast_wrd_pred_id.
+       rewrite -> cast_pred_id.
+       rewrite -> cast_pred_id.
        exact (proj2_sig (projT2 (xs' (n - m)))).
        apply Hrestrxws.
 Qed.

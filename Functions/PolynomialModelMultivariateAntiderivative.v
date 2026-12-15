@@ -104,7 +104,7 @@ Proof.
     apply eq_sym. 
     apply (pow_multinomial_0 _ _ j).
     -- unfold add. replace ((MI.succ a j) j) with (N.succ (a j))%N. lia.
-       unfold MI.succ. destruct (Nat.eq_dec j j) as [_|H]. rewrite -> replace_at_eq; reflexivity. exfalso; apply H; trivial.
+       unfold MI.succ. destruct (Nat.eq_dec j j) as [_|H]. rewrite -> Wrd.replace_at_eq; reflexivity. exfalso; apply H; trivial.
     -- unfold inject. destruct (Nat.eq_dec j j) as [_|H]. reflexivity. exfalso; apply H; trivial.
 Qed.
 *)
@@ -123,19 +123,19 @@ Proof.
     apply eq_sym. 
     apply (multinomial_0 _ _ j).
     -- unfold MI.add. replace ((MI.succ a j) j) with (N.succ (a j))%N. lia.
-       unfold MI.succ. destruct (Nat.eq_dec j j) as [_|H]. rewrite -> replace_at_eq; reflexivity. exfalso; apply H; trivial.
+       unfold MI.succ. destruct (Nat.eq_dec j j) as [_|H]. rewrite -> Wrd.replace_at_eq; reflexivity. exfalso; apply H; trivial.
     -- exact Hx.
 Qed.
 
 
 Definition partial_derivable_pt_lim {n : nat} (If : Vec n R -> R) (j : Ordinal n) (x : Vec n R) (l : R) := 
-  derivable_pt_lim (fun t => If (replace x j t)) (x j) l.
+  derivable_pt_lim (fun t => If (Wrd.replace x j t)) (x j) l.
 
 Definition is_antiderivative_at (If f : Rn -> R) (j : Ordinal n) (x : Word n R) :=
-  derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x) .
+  derivable_pt_lim (fun t => If (Wrd.replace x j t)) (x j) (f x) .
 
 Definition is_antiderivative (If f : Rn -> R) (j : Ordinal n) :=
-  forall (x : Word n R), derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x) .
+  forall (x : Word n R), derivable_pt_lim (fun t => If (Wrd.replace x j t)) (x j) (f x) .
 
 Theorem RnPantiderivative_correct : forall (p : RnPolynomial) (j : Ordinal n),
   is_antiderivative (RnPeval (RnPantiderivative p j)) (RnPeval p) j.
@@ -146,27 +146,27 @@ Proof.
   - simpl. now apply derivable_pt_lim_const.
   - destruct a as (a,c). rewrite -> RnPantiderivative_cons.
     rewrite -> RnPeval_cons.
-    apply ( derivable_pt_lim_ext (plus_fct (fun t => c * (phi (MI.succ a j) (replace x j t) / NtoR (N.succ (a j))))
-              (fun t => RnPeval (RnPantiderivative p j) (replace x j t))) ). {
+    apply ( derivable_pt_lim_ext (plus_fct (fun t => c * (phi (MI.succ a j) (Wrd.replace x j t) / NtoR (N.succ (a j))))
+              (fun t => RnPeval (RnPantiderivative p j) (Wrd.replace x j t))) ). {
       intro w; rewrite -> RnPeval_cons. simpl. unfold plus_fct. lra. }
     apply derivable_pt_lim_plus.
     -- simpl.
        apply derivable_pt_lim_scal.
        replace (phi a x) with
-         (multinomial_missing (remove a j) (remove x j) * (NtoR (N.succ (a j)) * (RpowN (x j) (a j))) / (NtoR (N.succ (a j)))).
-       apply ( derivable_pt_lim_ext (fun t => multinomial_missing (remove a j) (remove x j) * (RpowN t (N.succ (a j)) / NtoR (N.succ (a j)))) ). {
+         (multinomial_missing (Wrd.remove a j) (Wrd.remove x j) * (NtoR (N.succ (a j)) * (RpowN (x j) (a j))) / (NtoR (N.succ (a j)))).
+       apply ( derivable_pt_lim_ext (fun t => multinomial_missing (Wrd.remove a j) (Wrd.remove x j) * (RpowN t (N.succ (a j)) / NtoR (N.succ (a j)))) ). {
          intro t. rewrite <- (multinomial_missing_remove j). rewrite -> Rmult_div_assoc. f_equal. f_equal.
          - destruct j as [j pj].
-           unfold remove, MI.succ.
+           unfold Wrd.remove, MI.succ.
            apply multinomial_missing_extensional. 
            -- intros [k [pk pjk]]. simpl in pjk. remember (Nat.eq_dec j k) as b. destruct b. 
               contradiction (pjk (eq_sym e)).
-              simpl. rewrite -> replace_at_neq. reflexivity. now apply ord_neq.
+              simpl. rewrite -> Wrd.replace_at_neq. reflexivity. now apply Ord.neq.
            -- intros [k [pk pjk]]. simpl in pjk. remember (Nat.eq_dec j k) as b. destruct b. 
               contradiction (pjk (eq_sym e)).
-              unfold replace. simpl. rewrite <- Heqb. reflexivity.
-         - f_equal. now rewrite -> replace_at_eq. unfold MI.succ; destruct (Nat.eq_dec j j). 
-           now rewrite -> replace_at_eq. rewrite -> replace_at_eq; reflexivity.
+              unfold Wrd.replace. simpl. rewrite <- Heqb. reflexivity.
+         - f_equal. now rewrite -> Wrd.replace_at_eq. unfold MI.succ; destruct (Nat.eq_dec j j). 
+           now rewrite -> Wrd.replace_at_eq. rewrite -> Wrd.replace_at_eq; reflexivity.
        }
        rewrite <- Rmult_div_assoc.
        apply derivable_pt_lim_scal.
@@ -357,15 +357,7 @@ Proof.
   rewrite <- Hx, <- Hl. now apply (derivable_pt_lim_ext f1 _ _ _ Hf Hd). 
 Qed.
 
-Definition ord_eq_dec {m} : forall k1 k2 : Ordinal m, {k1 = k2} + {k1 <> k2}.
-Proof. intros k1 k2. destruct (Nat.eq_dec k1 k2). left. now apply ord_eq. right. now apply ord_neq. Qed.
 
-Lemma replace_with_eq {T m} : forall (w : Word m T) j, replace w j (w j) = w.
-Proof. intros w j. apply wrd_eq; intro k. destruct (ord_eq_dec j k). 
-  rewrite -> replace_at_eq by assumption; now rewrite -> e. 
-  rewrite -> replace_at_neq by assumption; reflexivity.
-Qed.
-  
 Lemma MVTn_bounds : forall (f df : Rn -> R) (j : Ordinal n) (e : R) (B : Word n R),
   (forall y, (y j = 0 -> f y = 0)) ->
     (forall y, (forall k, Rabs (y k) <= B k) -> partial_derivable_pt_lim f j y (df y)) ->
@@ -373,37 +365,37 @@ Lemma MVTn_bounds : forall (f df : Rn -> R) (j : Ordinal n) (e : R) (B : Word n 
          (forall x, (forall k, Rabs (x k) <= B k) -> Rabs (f x) <= (Rabs (x j)) * e). 
 Proof.
   intros f df j e B Hy0 Hdf Hb.
-  set (dg := fun w => fun t => df (replace w j t)).
-  set (g := fun w => fun t => f (replace w j t)).
+  set (dg := fun w => fun t => df (Wrd.replace w j t)).
+  set (g := fun w => fun t => f (Wrd.replace w j t)).
   set (Bj := B j).
   assert (forall w, (forall k, Rabs (w k) <= B k) -> forall t, -Bj <= t <= Bj -> 
       Rabs (g w t) <= (Rabs t) * e) as H. {
     intros w Hw. apply (MVT_bounds (g w) (dg w)).
-    - unfold g. apply Hy0. rewrite -> replace_at_eq; reflexivity.
+    - unfold g. apply Hy0. rewrite -> Wrd.replace_at_eq; reflexivity.
     - intros t Ht. unfold partial_derivable_pt_lim in Hdf.
       unfold g. 
-      specialize (Hdf (replace w j t)).
-      apply (derivable_pt_lim_same (fun s => f (replace (replace w j t) j s))
-        (replace  w j t j) (df (replace w j t))).
-      -- intro s. f_equal. apply wrd_eq; intro k.
-         destruct (ord_eq_dec j k).
-         now rewrite -> replace_at_eq, -> replace_at_eq .
-         repeat rewrite -> replace_at_neq by (exact n0). reflexivity. 
-      -- now rewrite -> replace_at_eq.
+      specialize (Hdf (Wrd.replace w j t)).
+      apply (derivable_pt_lim_same (fun s => f (Wrd.replace (Wrd.replace w j t) j s))
+        (Wrd.replace  w j t j) (df (Wrd.replace w j t))).
+      -- intro s. f_equal. apply Wrd.eq; intro k.
+         destruct (Ord.eq_dec j k).
+         now rewrite -> Wrd.replace_at_eq, -> Wrd.replace_at_eq .
+         repeat rewrite -> Wrd.replace_at_neq by (exact n0). reflexivity. 
+      -- now rewrite -> Wrd.replace_at_eq.
       -- now unfold dg.
-      -- apply Hdf. intro k. destruct (ord_eq_dec j k).
-         rewrite -> replace_at_eq. rewrite <- e0. now apply Rabs_le. exact e0.
-         rewrite -> replace_at_neq by assumption. exact (Hw k).
-    - intros t Ht. apply Hb. intro k. destruct (ord_eq_dec j k).
-      rewrite -> replace_at_eq. rewrite <- e0. now apply Rabs_le. exact e0.
-      rewrite -> replace_at_neq by assumption. exact (Hw k).
+      -- apply Hdf. intro k. destruct (Ord.eq_dec j k).
+         rewrite -> Wrd.replace_at_eq. rewrite <- e0. now apply Rabs_le. exact e0.
+         rewrite -> Wrd.replace_at_neq by assumption. exact (Hw k).
+    - intros t Ht. apply Hb. intro k. destruct (Ord.eq_dec j k).
+      rewrite -> Wrd.replace_at_eq. rewrite <- e0. now apply Rabs_le. exact e0.
+      rewrite -> Wrd.replace_at_neq by assumption. exact (Hw k).
   }
   clear Hb. intros x Hb. 
   unfold g in H. 
   specialize (H x Hb (x j)).
-  replace (replace  x j (x j)) with x in H. apply H.
+  replace (Wrd.replace x j (x j)) with x in H. apply H.
   - apply Rabs_ivl. exact (Hb j). 
-  - now rewrite -> replace_with_eq.
+  - now rewrite -> Wrd.replace_with_eq.
 Qed.
 
 
