@@ -326,7 +326,7 @@ Qed.
 
 #[local]
 Lemma proj1_eq {M} {Monad_M : Monad M} : 
-  forall {X : Type} (F : forall n, Wrd n X -> M X) (Finf : M (Seq X)),
+  forall {X : Type} (F : forall n, Word n X -> M X) (Finf : M (Sequence X)),
     (is_infinite_skew_product F Finf) -> 
       (Mlift (proj 1) Finf = Mlift (fun x => fun kp => x) (F 0 null_wrd)).
 Proof.
@@ -351,7 +351,7 @@ Qed.
 
 #[local]
 Lemma proj2_eq {M} {Monad_M : Monad M} : 
-  forall {X : Type} (F : forall n, Wrd n X -> M X) (Finf : M (Seq X)),
+  forall {X : Type} (F : forall n, Word n X -> M X) (Finf : M (Sequence X)),
     is_infinite_skew_product F Finf ->
       (Mlift (proj 2) Finf = 
         Mlift (wlcons 1) (Mright_skew (Mlift (fun x => fun kp => x) (F 0 null_wrd)) (F 1))).
@@ -371,12 +371,12 @@ Proof.
   set (X := bool).
   unfold has_infinite_skew_product.
   set (F := fun n : nat =>
-    match n as m return (Wrd m X -> Ensemble X) with
-    | 0 => fun (_ : Wrd 0 X) (_ : X) => True
-    | 1 => fun (w : Wrd 1 X) (x : X) => 
+    match n as m return (Word m X -> Ensemble X) with
+    | 0 => fun (_ : Word 0 X) (_ : X) => True
+    | 1 => fun (w : Word 1 X) (x : X) => 
          let k := ord 0 (PeanoNat.Nat.lt_0_1) in 
            match w k with | true => True | false => False end
-    | S m => (fun (m' : nat) (w : Wrd (S m') X) (x : X) => 
+    | S m => (fun (m' : nat) (w : Word (S m') X) (x : X) => 
          let k := ord m' (PeanoNat.Nat.lt_succ_diag_r m') in 
            w k = x) m
     end).

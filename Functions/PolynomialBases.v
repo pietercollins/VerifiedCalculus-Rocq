@@ -158,7 +158,7 @@ End Index.
 
 Module MultiIndex.
 
-Definition MultiIndex (n : nat) := Wrd n N.
+Definition MultiIndex (n : nat) := Word n N.
 
 Module MI.
 
@@ -178,7 +178,7 @@ Lemma add_shift {n : nat} : forall (a1 a2 : MultiIndex (S n)) (k : Ordinal n),
   (add (shift a1) (shift a2)) k = shift (add a1 a2) k.
 Proof. trivial. Qed.
 
-Lemma add_eqb_compat_at_l {n} (a1 a2 c : Wrd n N) :
+Lemma add_eqb_compat_at_l {n} (a1 a2 c : Word n N) :
   forall k, (a1 k =? a2 k)%N = ((add c a1) k =? (add c a2) k)%N.
 Proof.
   unfold add. intro k. 
@@ -189,7 +189,7 @@ Proof.
     now apply N.add_cancel_l in HeqS.
 Qed.
 
-Lemma add_ltb_mono_at_l {n} (a1 a2 c : Wrd n N) :
+Lemma add_ltb_mono_at_l {n} (a1 a2 c : Word n N) :
   forall k, (a1 k <? a2 k)%N = ((add c a1) k <? (add c a2) k)%N.
 Proof.
   unfold add. intro k. 
@@ -202,7 +202,7 @@ Proof.
     now apply N.add_lt_mono_l in HltS.
 Qed.
 
-Definition succ {n} (a : Wrd n N) (j : Ordinal n) := 
+Definition succ {n} (a : Word n N) (j : Ordinal n) := 
   replace a j (N.succ (a j)).
 
 Definition unit {n} (j : Ordinal n) : MultiIndex n := 
@@ -211,7 +211,7 @@ Definition unit {n} (j : Ordinal n) : MultiIndex n :=
   | right _ => 0%N
   end.
 
-Lemma succ_eq_add_unit {n} (a : Wrd n N) (j : Ordinal n) :
+Lemma succ_eq_add_unit {n} (a : Word n N) (j : Ordinal n) :
   succ a j = add a (unit j).
 Proof.
   apply wrd_eq. intro k.
@@ -233,7 +233,7 @@ End MI.
 
 Open Scope R_scope.
 
-Definition Vec (n : nat) (X : Type) := Wrd n X.
+Definition Vec (n : nat) (X : Type) := Word n X.
 
 Fixpoint multinomial {n : nat} : (MultiIndex n) -> (Vec n R) -> R := 
   match n with
@@ -279,7 +279,7 @@ Proof.
     -- apply IHn. unfold shift. intro k. exact (Hx (ord_succ k)).
 Qed.
 
-Lemma multinomial_extensional {n : nat} : forall (a1 a2 : Wrd n N) (x1 x2 : Vec n R),
+Lemma multinomial_extensional {n : nat} : forall (a1 a2 : Word n N) (x1 x2 : Vec n R),
   (forall k, a1 k = a2 k) -> (forall k, x1 k = x2 k) -> multinomial a1 x1 = multinomial a2 x2.
 Proof.
   induction n.
@@ -341,7 +341,7 @@ Proof.
 Qed.
 
 Lemma multinomial_missing_remove {n : nat} (j : Ordinal n) : 
-  forall (a : Wrd n N) (x : Wrd n R),
+  forall (a : Word n N) (x : Word n R),
     multinomial_missing (remove a j) (remove x j) * RpowN (x j) (a j) = multinomial a x.
 Proof.
   unfold multinomial_missing.

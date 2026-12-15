@@ -156,7 +156,7 @@ Definition lt_succ_diag_r := PeanoNat.Nat.lt_succ_diag_r.
 Definition le_succ_diag_r := PeanoNat.Nat.le_succ_diag_r.
 Definition lt_ge_cases := PeanoNat.Nat.lt_ge_cases.
 
-Lemma restr_wrds_shft : forall {X} {l} (xw : forall n, Wrd (l+n) X)
+Lemma restr_wrds_shft : forall {X} {l} (xw : forall n, Word (l+n) X)
     (m n1 n2 : nat) (q1 : m<=l+n1) (q2 : m<=l+n2) (e : n1 = n2),
   restr m q1 (xw n1) = restr m q2 (xw n2).
 Proof.
@@ -165,7 +165,7 @@ Proof.
   apply restr_eq.
 Qed.
 
-Lemma restr_wrds : forall {X} (xw : forall n, Wrd n X) (m n1 n2 : nat) (q1 : m<=n1) (q2 : m<=n2) (e : n1 = n2),
+Lemma restr_wrds : forall {X} (xw : forall n, Word n X) (m n1 n2 : nat) (q1 : m<=n1) (q2 : m<=n2) (e : n1 = n2),
   restr m q1 (xw n1) = restr m q2 (xw n2).
 Proof.
   intros X xw m n1 n2 q1 q2 e.
@@ -173,12 +173,12 @@ Proof.
   apply restr_eq.
 Qed.
 
-Lemma cast_wrd_pred_id : forall {X} (A : forall n, Wrd n X -> Prop) {m n : nat} (p : m = n) (w : Wrd m X),
+Lemma cast_wrd_pred_id : forall {X} (A : forall n, Word n X -> Prop) {m n : nat} (p : m = n) (w : Word m X),
   A n (cast_wrd p w) = A m w.
 Proof. intros X A m n p w. unfold cast_wrd, cast. rewrite <- p. reflexivity. Qed.
 
 Lemma wrd_seq_eq : forall {X:Type} {n n1 n2 : nat} (f:nat->nat) (e:n1=n2) {e1:f n1=n} {e2:f n2=n}
-  (xws : forall n, Wrd (f n) X), cast_wrd e1 (xws n1) = cast_wrd e2 (xws n2).
+  (xws : forall n, Word (f n) X), cast_wrd e1 (xws n1) = cast_wrd e2 (xws n2).
 Proof.
   intros X n n1 n2 f e.
   rewrite <- e.
@@ -189,7 +189,7 @@ Proof.
 Qed.
 
 Lemma wrd_seq_id : forall {X:Type} {n1 n2 : nat} (f:nat->nat) {e:n1=n2} {ef:f n1 = f n2}
-  (xws : forall n, Wrd (f n) X), cast_wrd ef (xws n1) = (xws n2).
+  (xws : forall n, Word (f n) X), cast_wrd ef (xws n1) = (xws n2).
 Proof.
   intros X n1 n2 f e.
   rewrite <- e.
@@ -199,23 +199,23 @@ Qed.
 
 
 
-Lemma elmt_restr_eq : forall {X} (A : forall n, Wrd n X -> Prop) (m1 m2 n : nat) (p1 : m1<=n) (p2:m2<=n) (w : Wrd n X), m1=m2 -> A m1 (restr m1 p1 w) = A m2 (restr m2 p2 w).
+Lemma elmt_restr_eq : forall {X} (A : forall n, Word n X -> Prop) (m1 m2 n : nat) (p1 : m1<=n) (p2:m2<=n) (w : Word n X), m1=m2 -> A m1 (restr m1 p1 w) = A m2 (restr m2 p2 w).
 Proof.
   intros X A m1 m2 n p1 p2 w e.
   generalize p1 p2 w. clear w p1 p2. rewrite -> e. intros p1 p2 w.
   rewrite <- (restr_eq p2 p1). reflexivity.
 Qed.
 
-Lemma elmt_restr_id : forall {X} (A : forall n, Wrd n X -> Prop) (m n : nat) (p : m<=n) (w : Wrd n X), m=n -> A m (restr m p w) = A n w.
+Lemma elmt_restr_id : forall {X} (A : forall n, Word n X -> Prop) (m n : nat) (p : m<=n) (w : Word n X), m=n -> A m (restr m p w) = A n w.
 Proof.
   intros X A m n p w e.
   generalize p w. clear w p. rewrite -> e. intros p w.
   rewrite -> restr_id. reflexivity.
 Qed.
 
-Lemma element_restr_le : forall {X} (A : forall n, Ensemble (Wrd n X)),
-  (forall n (xSn : Wrd (S n) X), (A (S n) xSn) -> A n (restr n (le_succ_diag_r n) xSn)) ->
-    (forall n (xn : Wrd n X), A n xn -> forall m (p : m<=n), A m (restr m p xn)).
+Lemma element_restr_le : forall {X} (A : forall n, Ensemble (Word n X)),
+  (forall n (xSn : Word (S n) X), (A (S n) xSn) -> A n (restr n (le_succ_diag_r n) xSn)) ->
+    (forall n (xn : Word n X), A n xn -> forall m (p : m<=n), A m (restr m p xn)).
 Proof.
   intros X A Hrestr.
   intros n xn HAxn.
@@ -306,9 +306,9 @@ Qed.
 
 
 
-Definition diagonal {X} (xws : forall n, Wrd n X) (n : nat) := xws (S n) (ord n (lt_succ_diag_r n)).
+Definition diagonal {X} (xws : forall n, Word n X) (n : nat) := xws (S n) (ord n (lt_succ_diag_r n)).
 
-Lemma diagonal_eq {X} : forall (xws : forall n, Wrd n X),
+Lemma diagonal_eq {X} : forall (xws : forall n, Word n X),
   (forall n, restr n (le_succ_diag_r n) (xws (S n)) = xws n) ->
     forall n, proj n (diagonal xws) = xws n.
 Proof.
@@ -348,14 +348,14 @@ Qed.
 
 
 Proposition word_sequence_exists :
-  forall {X} (A : forall n, Ensemble (Wrd n X)) {m} (xm : Wrd m X),
+  forall {X} (A : forall n, Ensemble (Word n X)) {m} (xm : Word m X),
     (A m xm) ->
-    (forall n (xSn : Wrd (S n) X), (A (S n) xSn) -> A n (restr n (le_succ_diag_r n) xSn)) ->
-    (forall n (xn : Wrd n X), (A n xn) -> exists xSn, (A (S n) xSn) /\ restr n (le_succ_diag_r n) xSn = xn) -> 
-    exists (xs : Seq X), (proj m xs = xm) /\ forall n, A n (proj n xs).
+    (forall n (xSn : Word (S n) X), (A (S n) xSn) -> A n (restr n (le_succ_diag_r n) xSn)) ->
+    (forall n (xn : Word n X), (A n xn) -> exists xSn, (A (S n) xSn) /\ restr n (le_succ_diag_r n) xSn = xn) -> 
+    exists (xs : Sequence X), (proj m xs = xm) /\ forall n, A n (proj n xs).
 Proof.
   intros X A m xm HAxm Hrestr' Hsucc.
-  set (B := sigT (fun n => @sig (Wrd n X) (A n))).
+  set (B := sigT (fun n => @sig (Word n X) (A n))).
   set (R := fun (x y : B) => let nx := projT1 x in let ny := projT1 y in
          ny = S nx /\ forall (e : ny = S nx), proj1_sig (projT2 x) = restr nx (le_succ_diag_r nx)
           (cast_wrd e (proj1_sig (projT2 y)))).
@@ -369,7 +369,7 @@ Proof.
     - reflexivity.
     - intro e. rewrite <- Hry. rewrite -> restr_cast_wrd. apply restr_eq.
   }
-  set (xm' := existT (fun n => @sig (Wrd n X) (A n)) m (exist _ xm HAxm) : B).
+  set (xm' := existT (fun n => @sig (Word n X) (A n)) m (exist _ xm HAxm) : B).
   set (Hfdc := functional_dependent_choice R HR xm'). 
   destruct Hfdc as [xs' [Hxm' Hxs']]. clear HR.
   assert (forall n, projT1 (xs' n) = m+n) as Hxsatn. {
@@ -498,10 +498,10 @@ Proof.
        apply Hrestrxws.
 Qed.
 
-Lemma ensemble_inverse_limits : forall {X} (A : forall n, Ensemble (Wrd n X)) (Ainf : Ensemble (Seq X)),
+Lemma ensemble_inverse_limits : forall {X} (A : forall n, Ensemble (Word n X)) (Ainf : Ensemble (Sequence X)),
   (forall n, inhabited (A n)) -> 
   (forall m n (p:m<=n), apply (restr m p) (A n) = A m) ->
-  (Ainf = fun (xs : Seq X) => forall n, A n (proj n xs)) ->
+  (Ainf = fun (xs : Sequence X) => forall n, A n (proj n xs)) ->
     (forall n, apply (proj n) Ainf = A n).
 Proof. 
   intros X A Ainf HAi HAr HAinf.
@@ -574,11 +574,11 @@ Proof.
     destruct Hx0 as [xs [HAxs _]].
     exists xs. exact HAxs.
   }
-  set (Ainf' := Build_InhabitedEnsemble (Seq X) Ainf Ainf_inhabited).
+  set (Ainf' := Build_InhabitedEnsemble (Sequence X) Ainf Ainf_inhabited).
   exists Ainf'.
   unfold Ainf'.
   intro n.
-  replace (A' n) with (Build_InhabitedEnsemble (Wrd n X) (A n) (HA n)).
+  replace (A' n) with (Build_InhabitedEnsemble (Word n X) (A n) (HA n)).
   2: unfold A; apply inhabited_ensemble_eq; reflexivity. 
   apply inhabited_ensemble_eq.
   simpl.

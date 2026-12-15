@@ -281,16 +281,16 @@ Qed.
 
 
 
-Definition is_word_choice_sequence {X : Type} (f : forall n, Wrd n X -> X -> Prop) (xs : nat -> X) :=
+Definition is_word_choice_sequence {X : Type} (f : forall n, Word n X -> X -> Prop) (xs : nat -> X) :=
   forall n, (f n (proj_word n xs)) (xs n).
 
-Definition is_word_chosable {X : Type} (f : forall n, Wrd n X -> X -> Prop) :=
+Definition is_word_chosable {X : Type} (f : forall n, Word n X -> X -> Prop) :=
   forall n xw, exists x, f n xw x.
 
-Definition is_choice_word {X : Type} (f : forall n, Wrd n X -> X -> Prop) {n : nat} (xw : Wrd n X) :=
+Definition is_choice_word {X : Type} (f : forall n, Word n X -> X -> Prop) {n : nat} (xw : Word n X) :=
   forall m (p : m < n), f m (restr m (Nat.lt_le_incl _ _ p) xw) (xw (ord m p)).
 
-Proposition word_dependent_choice_from : forall {X:Type} (f : forall n, Wrd n X -> X -> Prop) {n : nat} (xw : Wrd n X),
+Proposition word_dependent_choice_from : forall {X:Type} (f : forall n, Word n X -> X -> Prop) {n : nat} (xw : Word n X),
   is_word_chosable f -> is_choice_word f xw -> (exists xs : nat -> X, (proj_word n xs = xw) /\ is_word_choice_sequence f xs).
 Proof.
   intros X f n xw.

@@ -109,7 +109,7 @@ Proof.
 Qed.
 *)
 
-Lemma RnPantiderivative_0 : forall (p : RnPolynomial) (j : Ordinal n) (x : Wrd n R), 
+Lemma RnPantiderivative_0 : forall (p : RnPolynomial) (j : Ordinal n) (x : Word n R), 
   (x j = 0) -> RnPeval (RnPantiderivative p j) x = 0.
 Proof.
   intros p; induction p.
@@ -131,11 +131,11 @@ Qed.
 Definition partial_derivable_pt_lim {n : nat} (If : Vec n R -> R) (j : Ordinal n) (x : Vec n R) (l : R) := 
   derivable_pt_lim (fun t => If (replace x j t)) (x j) l.
 
-Definition is_antiderivative_at (If f : Rn -> R) (j : Ordinal n) (x : Wrd n R) :=
+Definition is_antiderivative_at (If f : Rn -> R) (j : Ordinal n) (x : Word n R) :=
   derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x) .
 
 Definition is_antiderivative (If f : Rn -> R) (j : Ordinal n) :=
-  forall (x : Wrd n R), derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x) .
+  forall (x : Word n R), derivable_pt_lim (fun t => If (replace x j t)) (x j) (f x) .
 
 Theorem RnPantiderivative_correct : forall (p : RnPolynomial) (j : Ordinal n),
   is_antiderivative (RnPeval (RnPantiderivative p j)) (RnPeval p) j.
@@ -360,13 +360,13 @@ Qed.
 Definition ord_eq_dec {m} : forall k1 k2 : Ordinal m, {k1 = k2} + {k1 <> k2}.
 Proof. intros k1 k2. destruct (Nat.eq_dec k1 k2). left. now apply ord_eq. right. now apply ord_neq. Qed.
 
-Lemma replace_with_eq {T m} : forall (w : Wrd m T) j, replace w j (w j) = w.
+Lemma replace_with_eq {T m} : forall (w : Word m T) j, replace w j (w j) = w.
 Proof. intros w j. apply wrd_eq; intro k. destruct (ord_eq_dec j k). 
   rewrite -> replace_at_eq by assumption; now rewrite -> e. 
   rewrite -> replace_at_neq by assumption; reflexivity.
 Qed.
   
-Lemma MVTn_bounds : forall (f df : Rn -> R) (j : Ordinal n) (e : R) (B : Wrd n R),
+Lemma MVTn_bounds : forall (f df : Rn -> R) (j : Ordinal n) (e : R) (B : Word n R),
   (forall y, (y j = 0 -> f y = 0)) ->
     (forall y, (forall k, Rabs (y k) <= B k) -> partial_derivable_pt_lim f j y (df y)) ->
       (forall y, (forall k, Rabs (y k) <= B k) -> Rabs (df y) <= e) ->  
@@ -442,7 +442,7 @@ Proof.
     unfold g, p.
     now apply Htp.
   }
-  set (B := (fun k => 1) : Wrd n R).
+  set (B := (fun k => 1) : Word n R).
   set (Ih := fun x => Ig x - If x).
   set (h := fun x => g x - f x).
   assert (forall x, x j = 0 -> If x = 0) as HIf0. { assumption. }

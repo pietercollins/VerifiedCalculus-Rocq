@@ -37,7 +37,7 @@ Require Import IntAddenda.
 Open Scope N_scope.
 
 
-Definition MultiIndex (n : nat) := Wrd n N.
+Definition MultiIndex (n : nat) := Word n N.
 
 Module MI.
 
@@ -118,7 +118,7 @@ Definition lexicographic_lt {n : nat} (a1 a2 : MultiIndex n) := lexicographic_lt
 
 Declare Scope Lexicographic_scope.
 Delimit Scope Lexicographic_scope with Lex.
-Bind Scope Lexicographic_scope with Wrd.
+Bind Scope Lexicographic_scope with Word.
 
 Infix "+" := MI.add : Lexicographic_scope.
 Infix "<?" := lexicographic_ltb : Lexicographic_scope.
@@ -129,7 +129,7 @@ Open Scope Lexicographic_scope.
 
 Import MI(add,succ).
 
-Lemma lexicographic_ltb_succ {n : nat} : forall (a1 a2 : Wrd (S n) N),
+Lemma lexicographic_ltb_succ {n : nat} : forall (a1 a2 : Word (S n) N),
   lexicographic_ltb a1 a2 = 
     let i0 : Ordinal (S n) := ord 0 (Nat.lt_0_succ n) in
       if (N.eqb (a1 i0) (a2 i0)) then lexicographic_ltb (shift a1) (shift a2) else (a1 i0 <? a2 i0)%N.
@@ -138,7 +138,7 @@ Proof. trivial. Qed.
 
 
 Lemma lexicographic_ltb_zero {n : nat} : let i0 := ord 0 (Nat.lt_0_succ n) in
-  forall a1 a2 : Wrd (S n) N, (a1 i0 <? a2 i0)%N = true -> (a1 <? a2) = true.
+  forall a1 a2 : Word (S n) N, (a1 i0 <? a2 i0)%N = true -> (a1 <? a2) = true.
 Proof.
   simpl; set (i0 := ord 0 (Nat.lt_0_succ n)).
   intros a1 a2 Hlt.
@@ -149,7 +149,7 @@ Proof.
 Qed.
 
 Lemma lexicographic_ltb_eq_zero {n : nat} : let i0 := ord 0 (Nat.lt_0_succ n) in
-  forall a1 a2 : Wrd (S n) N, (a1 i0 =? a2 i0)%N = true -> 
+  forall a1 a2 : Word (S n) N, (a1 i0 =? a2 i0)%N = true -> 
     (a1 <? a2) = ((shift a1) <? (shift a2)).
 Proof.
   simpl; set (i0 := ord 0 (Nat.lt_0_succ n)).
@@ -162,7 +162,7 @@ Lemma lex_ltb_lt_spec {n} : forall (a1 a2 : MultiIndex n),
 Proof. intros a1 a2; reflexivity. Qed.
 
 Local Lemma lex_ltb_spec {n} : 
-  forall (a1 a2 : Wrd (S n) N), 
+  forall (a1 a2 : Word (S n) N), 
     (lexicographic_ltb a1 a2) = let i0 := ord 0 (Nat.lt_0_succ n) in 
       (orb (a1 i0 <? a2 i0)%N (andb (a1 i0 =? a2 i0)%N (lexicographic_ltb (shift a1) (shift a2)))).
 Proof.
@@ -181,7 +181,7 @@ Proof.
 Qed.
 
 Local Lemma lex_lt_spec {n} : 
-  forall (a1 a2 : Wrd (S n) N), 
+  forall (a1 a2 : Word (S n) N), 
     lexicographic_lt a1 a2 <-> let i0 := ord 0 (Nat.lt_0_succ n) in 
       (a1 i0 < a2 i0)%N \/ ( (a1 i0 = a2 i0) /\ lexicographic_lt (shift a1) (shift a2) ).
 Proof.

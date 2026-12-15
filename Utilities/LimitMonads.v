@@ -35,19 +35,19 @@ Require Import DependentChoice.
 Section LimitMonads.
 
 
-Definition is_inverse_limit {M : Type -> Type} {MonadM : Monad M}{X} (A : forall (n: nat), M (Wrd n X)) (Alim : M (Seq X)) :=
+Definition is_inverse_limit {M : Type -> Type} {MonadM : Monad M}{X} (A : forall (n: nat), M (Word n X)) (Alim : M (Sequence X)) :=
   forall n, Mlift (proj n) Alim = A n.
 
-Definition is_inverse_sequence {M : Type -> Type} {MonadM : Monad M} {X} (A : forall n, M (Wrd n X)) : Prop :=
+Definition is_inverse_sequence {M : Type -> Type} {MonadM : Monad M} {X} (A : forall n, M (Word n X)) : Prop :=
   forall (m n : nat) (p : m <= n), Mlift (restr m p) (A n) = A m.
 
 Definition has_inverse_limits (M : Type -> Type) (MonadM : Monad M) := forall (X:Type)
-   (A : forall (n: nat), M (Wrd n X)), is_inverse_sequence A -> 
-    sig (fun Ainf : M (Seq X) => is_inverse_limit A Ainf).
+   (A : forall (n: nat), M (Word n X)), is_inverse_sequence A -> 
+    sig (fun Ainf : M (Sequence X) => is_inverse_limit A Ainf).
 
 
 
-Definition wlcons {X : Type} : forall n, (Wrd n X * X) -> Wrd (S n) X :=
+Definition wlcons {X : Type} : forall n, (Word n X * X) -> Word (S n) X :=
   fun n wx => cat (fst wx) (snd wx).
 
 Lemma restr_wlcons_id : forall {X : Type} n (p : n <= S n) w (x : X), restr n p (wlcons n (w,x)) = w.
@@ -61,30 +61,30 @@ Qed.
 
 
 Definition is_infinite_skew_product {M : Type -> Type} {_ : Monad M} {X : Type}
-  (F : forall n, Wrd n X -> M X) (Finf : M (Seq X)) :=
+  (F : forall n, Word n X -> M X) (Finf : M (Sequence X)) :=
     (Mlift (proj 0) Finf = Mpure null_wrd) /\
       forall (n:nat),
         Mlift (wlcons n) (Mright_skew (Mlift (proj n) Finf) (F n)) =
         Mlift (proj (S n)) Finf.
 
 Definition exists_infinite_skew_product (M : Type -> Type) (_ : Monad M) :=
-  forall (X : Type) (F : forall n, Wrd n X -> M X), 
-    exists (Finf : M (Seq X)),
+  forall (X : Type) (F : forall n, Word n X -> M X), 
+    exists (Finf : M (Sequence X)),
       is_infinite_skew_product F Finf.
       
 Definition has_infinite_skew_product (M : Type -> Type) (_ : Monad M) :=
-  forall (X : Type) (F : forall n, Wrd n X -> M X), 
-    sig (fun Finf : M (Seq X) => is_infinite_skew_product F Finf).
+  forall (X : Type) (F : forall n, Word n X -> M X), 
+    sig (fun Finf : M (Sequence X) => is_infinite_skew_product F Finf).
 
 
 Definition skew_products {M} {MonadM : Monad M} {X} 
-    (F : forall n, Wrd n X -> M X) : (forall n, M (Wrd n X)) :=
+    (F : forall n, Word n X -> M X) : (forall n, M (Word n X)) :=
   fun (n : nat) =>
     nat_rect _ (Mpure null_wrd)
       (fun m A => Mlift (wlcons m) (Mright_skew A (F m))) n.
 
 Definition fst_skew_product_is_id (M : Type -> Type) (MonadM : Monad M) :=
-  forall (X : Type) (F : forall n, Wrd n X -> M X), forall n An, Mlift (fst) (Mright_skew An (F n)) = An.
+  forall (X : Type) (F : forall n, Word n X -> M X), forall n An, Mlift (fst) (Mright_skew An (F n)) = An.
 
 Proposition inverse_limits_imply_skew_products (M : Type -> Type) (MonadM : Monad M) :
   fst_skew_product_is_id M MonadM -> has_inverse_limits M MonadM -> has_infinite_skew_product M MonadM.
@@ -97,7 +97,7 @@ Proof.
     unfold skew_products.
     simpl.
     rewrite -> Mlift_associative. 
-    replace (compose (restr n (PeanoNat.Nat.le_succ_diag_r n)) (wlcons n)) with (@fst (Wrd n X) X).
+    replace (compose (restr n (PeanoNat.Nat.le_succ_diag_r n)) (wlcons n)) with (@fst (Word n X) X).
     rewrite -> Hs.
     reflexivity.
     - apply functional_extensionality. intro wx. destruct wx as [w x]. simpl.
@@ -109,7 +109,7 @@ Proof.
     intro n. induction k.
     - replace (n+0) with n by (exact (eq_sym (PeanoNat.Nat.add_0_r n))).
       intro p.
-      replace (restr n p) with (fun (w : Wrd n X) => w). rewrite -> Mlift_identity. reflexivity.
+      replace (restr n p) with (fun (w : Word n X) => w). rewrite -> Mlift_identity. reflexivity.
       apply functional_extensionality. intro w. symmetry. apply restr_id.
     - intro r.
       assert (n <= n + k) as p by (exact (PeanoNat.Nat.le_add_r n k)).
