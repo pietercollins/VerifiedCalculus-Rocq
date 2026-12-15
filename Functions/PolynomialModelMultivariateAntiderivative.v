@@ -26,6 +26,7 @@
 From Stdlib Require Import Ensembles.
 
 Require Import Utilities.Words.
+Require Import Utilities.LexicographicOrder.
 Require Import Numbers.Calculus.
 Require Import Numbers.Analysis.
 

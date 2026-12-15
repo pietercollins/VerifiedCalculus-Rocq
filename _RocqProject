@@ -28,6 +28,7 @@ Utilities/Sorting.v
 Utilities/Induction.v
 Utilities/DependentChoice.v
 Utilities/Words.v
+Utilities/LexicographicOrder.v
 Utilities/Monads.v
 Utilities/SubMonads.v
 Utilities/ContinuationMonads.v
