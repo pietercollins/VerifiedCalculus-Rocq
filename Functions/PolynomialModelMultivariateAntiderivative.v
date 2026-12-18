@@ -24,9 +24,17 @@
  *)
 
 From Stdlib Require Import Ensembles.
+From Stdlib Require Import List.
+From Stdlib Require Import Recdef.
+From Stdlib Require Import NArith.
+From Stdlib Require Import Reals.
+From Stdlib Require Import Lia.
+From Stdlib Require Import Lra.
+
 
 Require Import Utilities.Words.
 Require Import Utilities.LexicographicOrder.
+Require Import Numbers.Floats.
 Require Import Numbers.Calculus.
 Require Import Numbers.Analysis.
 
@@ -35,16 +43,12 @@ Require Export PolynomialModel.
 Require Export PolynomialModelMonomialScale.
 Require Export PolynomialModelUnivariateAntiderivative.
 
-From Stdlib Require Import Recdef.
-From Stdlib Require Import NArith.
-From Stdlib Require Import Lia.
-From Stdlib Require Import Lra.
-
 Require Import IntAddenda.
 Require Import RealAddenda.
 
 Import MultiIndex.
 
+Module PMn.
 Section PolynomialModelMultivariateAntiderivatve_section.
 
 Context `{F : Type} `{FltF : Float F}.
@@ -304,16 +308,16 @@ Proof. reflexivity. Qed.
 Open Scope R_scope.
 
 Lemma FnPantiderivative_error_correct : forall (p : Polynomial BsNn FltF) (j : Ordinal n) (x : Rn), x ∈ Dn ->
-  Rdist (Pax_eval (FnPantiderivative p j) x) (RnPeval (RnPantiderivative (FnPinjRnP p) j) x) <= F.injR (FnPantiderivative_error p j).
+  Rdist (P.ax_eval (FnPantiderivative p j) x) (RnPeval (RnPantiderivative (FnPinjRnP p) j) x) <= F.injR (FnPantiderivative_error p j).
 Proof.
   intros p j x Hx. induction p.
   - simpl. rewrite -> Rdist_eq. unfold F.null. rewrite -> F.ninjr_spec. now apply Rle_refl.
   - destruct a as (a,c). 
-    rewrite -> Pantiderivative_cons, Pax_eval_cons.
+    rewrite -> Pantiderivative_cons, P.ax_eval_cons.
     rewrite -> PinjR_cons. rewrite -> RnPantiderivative_cons, RnPeval_cons.
     rewrite -> FnPantiderivative_error_cons.
     transitivity ( Rdist (F.injR (F.div_near c (F.of_N (N.succ (a j)))) * phi (MI.succ a j) x) (F.injR c / NtoR (N.succ (a j)) * phi (MI.succ a j) x)
-      + Rdist (Pax_eval (FnPantiderivative p j) x) (RnPeval (RnPantiderivative (FnPinjRnP p) j) x) ).
+      + Rdist (P.ax_eval (FnPantiderivative p j) x) (RnPeval (RnPantiderivative (FnPinjRnP p) j) x) ).
     2: transitivity ( (F.injR (div_err_up c (F.of_N (N.succ (a j))))) + (F.injR (FnPantiderivative_error p j)) ).
     -- apply Rdist_plus_compat.
     -- apply Rplus_le_compat.
@@ -335,17 +339,17 @@ Proof.
     -- apply Rge_le. now apply F.add_up_spec.
 Qed.
 
-Definition PMantiderivative_error (t : PolynomialModel BsNn FltF) (j : Ordinal n) : F :=
+Definition antiderivative_error (t : PolynomialModel BsNn FltF) (j : Ordinal n) : F :=
   F.add_up (t.(error)) (FnPantiderivative_error t.(polynomial) j).
 
-Definition PMantiderivative (t : PolynomialModel BsNn FltF) (j : Ordinal n) : PolynomialModel BsNn FltF :=
+Definition antiderivative (t : PolynomialModel BsNn FltF) (j : Ordinal n) : PolynomialModel BsNn FltF :=
   {| polynomial := FnPantiderivative t.(polynomial) j;
-     error := PMantiderivative_error t j |}.
+     error := antiderivative_error t j |}.
 
-Lemma Pax_eval_RP_eval_FnPinjRnP : forall p x, Pax_eval p x = RnPeval (FnPinjRnP p) x.
+Lemma Pax_eval_RP_eval_FnPinjRnP : forall p x, P.ax_eval p x = RnPeval (FnPinjRnP p) x.
 Proof.
   intros p x. induction p. 1: reflexivity.
-  rewrite -> Pax_eval_cons, PinjR_cons, RnPeval_cons. now rewrite -> IHp.
+  rewrite -> P.ax_eval_cons, PinjR_cons, RnPeval_cons. now rewrite -> IHp.
 Qed.
 
 
@@ -399,27 +403,27 @@ Proof.
 Qed.
 
 
-Theorem PMantiderivative_correct : forall (t : PolynomialModel BsNn FltF) (If f : Rn -> R) (j : Ordinal n),
+Theorem antiderivative_correct : forall (t : PolynomialModel BsNn FltF) (If f : Rn -> R) (j : Ordinal n),
   (forall x, x j = 0 -> If x = 0) -> (is_antiderivative If f j) -> 
-    PMmodels D t f -> PMmodels D (PMantiderivative t j) (If).
+    PM.models D t f -> PM.models D (antiderivative t j) (If).
 Proof.
   unfold is_antiderivative.
-  unfold PMmodels, PMantiderivative; simpl.
+  unfold PM.models, antiderivative; simpl.
   intros t If f j Hf0 HIf Ht.
   set (p := FnPinjRnP t.(polynomial)).
   set (Ip := RnPantiderivative p j).
   assert (is_antiderivative (RnPeval Ip) (RnPeval p) j) as HIp. {
     now apply RnPantiderivative_correct. }
-  assert (forall (p : Polynomial BsNn FltF) (x : Rn), RnPeval (FnPinjRnP p) x = Pax_eval p x) as Htp. {
+  assert (forall (p : Polynomial BsNn FltF) (x : Rn), RnPeval (FnPinjRnP p) x = P.ax_eval p x) as Htp. {
     clear p Ip HIp; intros p x.
     induction p.
     - reflexivity.
-    - rewrite -> PinjR_cons, RnPeval_cons, Pax_eval_cons. simpl.
+    - rewrite -> PinjR_cons, RnPeval_cons, P.ax_eval_cons. simpl.
       rewrite -> IHp. reflexivity.
   }
-  unfold PMantiderivative_error.
+  unfold antiderivative_error.
   intros x Hx.
-  transitivity ( Rdist (Pax_eval (FnPantiderivative (polynomial t) j) x) (RnPeval Ip x)
+  transitivity ( Rdist (P.ax_eval (FnPantiderivative (polynomial t) j) x) (RnPeval Ip x)
     + (Rdist (RnPeval Ip x) (If x)) ).
   apply Rdist_triang.
   transitivity (F.injR (FnPantiderivative_error (polynomial t) j) + F.injR (error t)).
@@ -429,7 +433,7 @@ Proof.
   assert (forall x, x ∈ D -> Rdist (g x) (f x) <= e) as Hfg. {
     clear x Hx; intros x Hx.
     specialize (Ht x Hx).
-    replace (Pax_eval (polynomial t) x) with (g x) in Ht.
+    replace (P.ax_eval (polynomial t) x) with (g x) in Ht.
     exact Ht.
     unfold g, p.
     now apply Htp.
@@ -461,3 +465,4 @@ Qed.
 Close Scope R_scope.
 
 End PolynomialModelMultivariateAntiderivatve_section.
+End PMn.

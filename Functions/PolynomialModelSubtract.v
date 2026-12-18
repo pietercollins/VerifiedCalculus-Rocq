@@ -25,15 +25,17 @@
 
 
 From Stdlib Require Import Ensembles.
+From Stdlib Require Import List.
 From Stdlib Require Import Sets.Relations_1.
+From Stdlib Require Import Reals.
 
+Require Import Numbers.Floats.
 Require Import PolynomialModel.
-Require Export PolynomialModelAdd.
+Require Import PolynomialModelAdd.
 
-Section Polynomial_Model_Subtract.
 
-Open Scope R_scope.
-
+Module P.
+Section PolynomialSubtract_section.
 
 Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
@@ -44,27 +46,27 @@ Abbreviation D := I.D.
 Open Scope I_scope.
 Infix "<" := I.lt.
 Infix "<?" := I.ltb.
+Close Scope I_scope.
 
-
-Fixpoint Pnegate (p : Polynomial BsI FltF) : Polynomial BsI FltF :=
+Fixpoint neg (p : Polynomial BsI FltF) : Polynomial BsI FltF :=
   match p with
   | nil => nil
-  | (i0,c0) :: p1 => (i0, F.neg c0) :: (Pnegate p1)
+  | (i0,c0) :: p1 => (i0, F.neg c0) :: (neg p1)
   end.
 
-Lemma Pnegate_eq_nil : Pnegate nil = nil.
+Lemma neg_eq_nil : neg nil = nil.
 Proof.
   intros. trivial.
 Qed.
 
-Lemma Pnegate_eq_cons : forall a0 p1,
-  Pnegate (a0::p1) = (fst a0, F.neg (snd a0)) :: Pnegate p1.
+Lemma neg_eq_cons : forall a0 p1,
+  neg (a0::p1) = (fst a0, F.neg (snd a0)) :: neg p1.
 Proof.
   intros. destruct a0. trivial.
 Qed.
 
-Proposition is_sorted_polynomial_negate : forall p,
-  I.is_sorted_fst p -> I.is_sorted_fst (Pnegate p).
+Proposition is_sorted_neg : forall p,
+  I.is_sorted_fst p -> I.is_sorted_fst (neg p).
 Proof.
   intros p.
   induction p as [|a0 p1].
@@ -81,24 +83,41 @@ Proof.
            apply (is_sorted_fst_cons_head _ _ _ Hs).
        --- set (a1 := (m1,c1)).
            replace (m1, F.neg c1) with (fst a1, F.neg (snd a1)) by trivial.
-           rewrite <- Pnegate_eq_cons.
+           rewrite <- neg_eq_cons.
            apply IHp1.
            apply (is_sorted_fst_cons_tail (m0,c0)).
            exact Hs.
 Qed.
 
+Close Scope R_scope.
 
-Definition PMneg (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
-  {| polynomial := Pnegate t.(polynomial);
+End PolynomialSubtract_section.
+End P.
+
+
+Module PM.
+Section PolynomialModelSubtract_section.
+
+Import PolynomialModel.PM(models).
+Import PolynomialModelAdd.PM(add,add_correct).
+
+Context `{I : Type} `{BsI : Basis I}.
+Context `{F : Type} `{FltF : Float F}.
+Abbreviation X := I.X.
+Abbreviation phi := I.phi.
+Abbreviation D := I.D.
+
+Definition neg (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
+  {| polynomial := P.neg t.(polynomial);
      error := t.(error) |}.
 
-Theorem PMneg_correct : forall t f,
-  PMmodels D t f -> PMmodels D (PMneg t) (fun x => - f x).
+Theorem neg_correct : forall t f,
+  models D t f -> models D (neg t) (fun x => - (f x)).
 Proof.
   intros t.
   destruct t as [p e].
   induction p as [|a0 p1].
-  - unfold PMneg, PMmodels. simpl.
+  - unfold neg, models. simpl.
     intros f H x Hx.
     specialize (H x Hx).
     rewrite -> Rminus_0_l in *.
@@ -109,36 +128,33 @@ Proof.
     set (f1 := fun x => f x - (F.injR c0) * phi m0 x).
     assert (f x = (F.injR c0) * phi m0 x + f1 x) as Hf1 by (unfold f1; field).
     specialize (IHp1 f1).
-    unfold PMneg, PMmodels in *.
+    unfold neg, models in *.
     simpl in *.
     replace (F.injR (F.neg c0) * phi m0 x +
-              Pax_eval (Pnegate p1) x - - f x)
-      with (Pax_eval (Pnegate p1) x - - f1 x)
+              P.ax_eval (P.neg p1) x - - f x)
+      with (P.ax_eval (P.neg p1) x - - f1 x)
       by (rewrite -> Hf1; rewrite -> F.neg_exact_spec; field).
       apply IHp1; [|exact Hx].
       intros x' Hx'.
-      replace (Pax_eval p1 x' - f1 x') with 
-        (F.injR (snd (m0, c0)) * phi (fst (m0, c0)) x' + Pax_eval p1 x' - f x').
+      replace (P.ax_eval p1 x' - f1 x') with 
+        (F.injR (snd (m0, c0)) * phi (fst (m0, c0)) x' + P.ax_eval p1 x' - f x').
       apply H; exact Hx'.
       unfold f1; simpl; field.
 Qed.
 
 
 
-Definition PMsub (t1 t2 : PolynomialModel BsI FltF) := PMadd t1 (PMneg t2).
+Definition sub (t1 t2 : PolynomialModel BsI FltF) := add t1 (neg t2).
 
-Theorem PMsub_correct : forall t1 t2 f1 f2,
-  PMmodels D t1 f1 -> PMmodels D t2 f2 -> PMmodels D (PMsub t1 t2) (fun x => f1 x - f2 x).
+Theorem sub_correct : forall t1 t2 f1 f2,
+  models D t1 f1 -> models D t2 f2 -> models D (sub t1 t2) (fun x => f1 x - f2 x).
 Proof.
   intros t1 t2 f1 f2 H1 H2.
-  unfold PMsub, Rminus.
-  apply PMadd_correct. 
+  unfold sub, Rminus.
+  apply add_correct.
   - exact H1.
-  - apply PMneg_correct. exact H2.
+  - apply neg_correct. exact H2.
 Qed.
 
-
-
-Close Scope R_scope.
-
-End Polynomial_Model_Subtract.
+End PolynomialModelSubtract_section.
+End PM.

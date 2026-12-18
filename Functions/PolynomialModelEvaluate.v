@@ -25,11 +25,15 @@
 
 
 From Stdlib Require Import Ensembles.
-Require Import Words.
+From Stdlib Require Import List.
+From Stdlib Require Import Reals.
+
+Require Import Utilities.Words.
+Require Import Numbers.Floats.
+Require Import Numbers.Bounds.
 
 Require Import PolynomialBases.
 Require Import PolynomialModel.
-Require Import Bounds.
 
 Class Validated (T : Type) := {
   V :> Type;
@@ -37,7 +41,11 @@ Class Validated (T : Type) := {
 }.
 
 
-Class ValidatedFunctionCalculus {I : Type} (BsI : Basis I) (ValX : Validated (@I.X I BsI)) (ValY : Validated R) {F : Type} (FltF : Float F) := {
+Class ValidatedFunctionCalculus 
+  {I : Type} (BsI : Basis I) 
+  (ValX : Validated (@I.X I BsI)) (ValY : Validated R) 
+  {F : Type} (FltF : Float F) := 
+{
   X := @I.X I BsI;
   Y := R;
   D := @I.D I BsI;
@@ -59,36 +67,37 @@ Class ValidatedFunctionCalculus {I : Type} (BsI : Basis I) (ValX : Validated (@I
 }.
 
 
-Section Evaluate_section.
+Module P.
+
+Section PolynomialEvaluate_section.
 
 Context `{I : Type} `{BsI : Basis I}.
 Context `{F : Type} `{FltF : Float F}.
 Abbreviation X := I.X.
 Abbreviation Y := R.
 Abbreviation D := I.D.
-
 Context `{ValX : Validated X} `{ValY : Validated Y}.
 Context `{Calc : @ValidatedFunctionCalculus I BsI ValX ValY F FltF}.
 
-Fixpoint Peval 
+Fixpoint eval 
   (p : list (I * F)) (x : VX) : VY :=
     match p with
     | nil => Vcnst F.null
     | t0 :: p1 => let c := Vcnst (snd t0) in
                     let y := Vphi (fst t0) x in
-                      Vadd (Vmul c y) (Peval p1 x)
+                      Vadd (Vmul c y) (eval p1 x)
     end.
 
-Lemma Peval_nil : forall x, Peval nil x = Vcnst F.null.
+Lemma eval_nil : forall x, eval nil x = Vcnst F.null.
 Proof. intros. simpl. trivial. Qed.
 
-Lemma Peval_cons : forall t0 p1 x, Peval (t0::p1) x =
-  Vadd (Vmul (Vcnst (snd t0)) (Vphi (fst t0) x)) (Peval p1 x).
+Lemma eval_cons : forall t0 p1 x, eval (t0::p1) x =
+  Vadd (Vmul (Vcnst (snd t0)) (Vphi (fst t0) x)) (eval p1 x).
 Proof. intros. simpl. trivial. Qed.
 
 
-Lemma Peval_correct :
-  forall p x y, y ∈ D -> models x y -> models (Peval p x) (Pax_eval p y).
+Lemma eval_correct :
+  forall p x y, y ∈ D -> models x y -> models (eval p x) (P.ax_eval p y).
 Proof.
   intros p x y Hd H.
   induction p as [|a0 p1 IHp].
@@ -96,7 +105,7 @@ Proof.
     replace 0 with (F.injR (F.of_nat 0))
       by now apply F.ninjr_spec. 
     now apply cnst_correct.
-  - rewrite -> Peval_cons, Pax_eval_cons.
+  - rewrite -> eval_cons, P.ax_eval_cons.
     apply add_correct.
     -- apply mul_correct.
        --- now apply cnst_correct.
@@ -104,24 +113,39 @@ Proof.
     -- exact IHp.
 Qed.
 
+End PolynomialEvaluate_section.
+End P.
 
-Definition PMeval (t : PolynomialModel BsI FltF) (x : VX) : VY :=
-  Vadd (Peval t.(polynomial) x) (Verr (t.(error))).
 
-Theorem PMeval_correct : forall t f x y, y ∈ D ->
-  PMmodels D t f -> models x y -> models (PMeval t x) (f y).
+Module PM.
+
+Section PolynomialModelEvaluate_section.
+
+Context `{I : Type} `{BsI : Basis I}.
+Context `{F : Type} `{FltF : Float F}.
+Abbreviation X := I.X.
+Abbreviation Y := R.
+Abbreviation D := I.D.
+Context `{ValX : Validated X} `{ValY : Validated Y}.
+Context `{Calc : @ValidatedFunctionCalculus I BsI ValX ValY F FltF}.
+
+Definition eval (t : PolynomialModel BsI FltF) (x : VX) : VY :=
+  Vadd (P.eval t.(polynomial) x) (Verr (t.(error))).
+
+Theorem eval_correct : forall t f x y, y ∈ D ->
+  PM.models D t f -> models x y -> models (eval t x) (f y).
 Proof.
   intros t f x y Hd Hf Hx.
   destruct t as [p e].
-  unfold PMmodels.
-  unfold PMeval.
+  unfold PM.models.
+  unfold eval.
   simpl.
-  set (g:=Pax_eval p).
+  set (g:=P.ax_eval p).
   replace (f y) with (g y + (f y - g y)) by ring.
   apply add_correct.
-  - apply Peval_correct. exact Hd. exact Hx.
+  - apply P.eval_correct. exact Hd. exact Hx.
   - apply err_correct.
-    unfold PMmodels in Hf.
+    unfold PM.models in Hf.
     specialize (Hf y Hd).
     simpl in Hf.
     rewrite -> Rabs_minus_sym.
@@ -130,13 +154,13 @@ Qed.
 
 Close Scope R_scope.
 
-End Evaluate_section.
+End PolynomialModelEvaluate_section.
 
 
 
-Module F1eval.
+Module F1.
 
-Section F1eval_section.
+Section F1_section.
 
 Context `{F : Type} `{FltF : Float F}.
 
@@ -164,22 +188,22 @@ Proof.
 Defined.
 
 
-Definition PM1eval (vf : PolynomialModel BsN FltF) (vx : Bounds F) : Bounds F :=
-  PMeval vf vx.
+Definition eval (vf : PolynomialModel BsN FltF) (vx : Bounds F) : Bounds F :=
+  PM.eval vf vx.
 
-Theorem PM1eval_correct : forall (vf : PolynomialModel BsN FltF) f (vx : Bounds F) x, x ∈ D ->
-  PMmodels D vf f -> models vx x -> models (PM1eval vf vx) (f x).
-Proof. intros vf f vx x Hd Hf Hx. now apply PMeval_correct. Qed. 
+Theorem eval_correct : forall (vf : PolynomialModel BsN FltF) f (vx : Bounds F) x, x ∈ D ->
+  PM.models D vf f -> models vx x -> models (eval vf vx) (f x).
+Proof. intros vf f vx x Hd Hf Hx. now apply PM.eval_correct. Qed. 
 
-End F1eval_section.
-End F1eval.
-
-
+End F1_section.
+End F1.
 
 
-Module Fneval.
 
-Section Fneval_section.
+
+Module Fn.
+
+Section Fn_section.
 
 Abbreviation MultiIndex := MultiIndex.MultiIndex.
 Abbreviation Vec := MultiIndex.Vec.
@@ -253,15 +277,17 @@ Defined.
 Abbreviation Dn := FnCalculus.(D).
 Abbreviation VR := FnCalculus.(VY).
 
-Definition PMn_eval (vf : PolynomialModel BsNn FltF) (vx : (Vec n (Bounds F))) : Bounds F :=
-  PMeval vf (vx : FnCalculus.(VX)).
+Definition eval (vf : PolynomialModel BsNn FltF) (vx : (Vec n (Bounds F))) : Bounds F :=
+  PM.eval vf (vx : FnCalculus.(VX)).
 
-Theorem PMn_eval_correct : 
+Theorem eval_correct : 
   forall (vf : PolynomialModel BsNn FltF) (f : Vec n R -> R) (vx : Vec n (Bounds F)) (x : Vec n R), x ∈ Dn ->
-    PMmodels D vf f -> models vx x -> models (PMn_eval vf vx : VR) (f x).
-Proof. intros vf f vx x Hd Hf Hx. now apply PMeval_correct. Qed.
+    PM.models D vf f -> models vx x -> models (eval vf vx : VR) (f x).
+Proof. intros vf f vx x Hd Hf Hx. now apply PM.eval_correct. Qed.
 
 
-End Fneval_section.
+End Fn_section.
 
-End Fneval.
+End Fn.
+
+End PM.

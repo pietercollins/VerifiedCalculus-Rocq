@@ -23,6 +23,15 @@
  * the Verified Calculus Library. If not, see <https://www.gnu.org/licenses/>.
  *)
 
+From Stdlib Require Import Ensembles.
+From Stdlib Require Import List.
+From Stdlib Require Import Recdef.
+From Stdlib Require Import NArith.
+From Stdlib Require Import Reals.
+From Stdlib Require Import Lia.
+From Stdlib Require Import Lra.
+
+Require Import Numbers.Floats.
 Require Import Numbers.Calculus.
 Require Import Numbers.Analysis.
 
@@ -30,18 +39,9 @@ Require Import PolynomialBases.
 Require Import PolynomialModel.
 Require Import PolynomialModelMonomialScale.
 
-From Stdlib Require Import Ensembles.
-From Stdlib Require Import Recdef.
-From Stdlib Require Import NArith.
-From Stdlib Require Import Lia.
-From Stdlib Require Import Lra.
-
 Require Import IntAddenda.
 
-Section PolynomialModelUnivariateAntiderivative.
-
 Open Scope R_scope.
-
 
 Lemma Ninj_lt : forall m n : nat, (m < n)%nat <-> (N.of_nat m < N.of_nat n)%N.
 Proof.
@@ -53,13 +53,16 @@ Qed.
 
 Definition NtoR (n : N) : R := INR (N.to_nat n).
 
+Lemma NtoR_succ : forall n, NtoR (N.succ n) <> 0.
+Proof. intro n. unfold NtoR. rewrite -> N2Nat.inj_succ. apply Rgt_not_eq. apply lt_0_INR. now apply Nat.lt_0_succ. Qed.
+
 Theorem derivable_pt_lim_powN :
   forall (x : R) (n : N), derivable_pt_lim (fun y : R => RpowN y n) x (Rmult (NtoR n) (RpowN x (N.pred n))).
 Proof.
   intros x n.
   set (m := N.to_nat n).
-  set (f := fun x : R => pow x m).
-  assert (Rmult (NtoR n) (RpowN x (N.pred n)) = Rmult m (pow x (Init.Nat.pred m))) as Hx. {
+  set (f := fun x : R => Rpow x m).
+  assert (Rmult (NtoR n) (RpowN x (N.pred n)) = Rmult (INR m) (Rpow x (Init.Nat.pred m))) as Hx. {
     f_equal. rewrite -> RpowN_pow. f_equal. lia. }
   pose proof (derivable_pt_lim_pow x m) as Hm.
   pose proof derivable_pt_lim_ext as H.
@@ -68,10 +71,6 @@ Proof.
   - clear Hm Hx x; intro x. unfold f, m. now rewrite -> RpowN_pow.
   - unfold f. now apply Hm.
 Qed.
-
-
-Lemma NtoR_succ : forall n, NtoR (N.succ n) <> 0.
-Proof. intro n. unfold NtoR. rewrite -> N2Nat.inj_succ. apply Rgt_not_eq. apply lt_0_INR. now apply Nat.lt_0_succ. Qed.
 
 Theorem derivable_pt_lim_powN_div :
   forall (x : R) (n : N), 
@@ -89,7 +88,57 @@ Proof.
   now apply derivable_pt_lim_powN.
 Qed.
 
+Lemma MVT_bounds_gt : forall (f df : R -> R) (e x : R) (Hx0 : (0 < x)%R), 
+  f 0 = 0 -> (forall y, 0 <= y <= x -> derivable_pt_lim f y (df y)) ->
+    (forall y, 0 <= y <= x -> Rabs (df y) <= e) -> Rabs (f x) <= (Rabs x) * e. 
+Proof.
+  intros f df e x Hx0 Hf0 Hdf He.
+  assert (forall y, 0 <= y <= x -> derivable_pt f y) as Pdf'. {
+    intros y Hy. exact (derivable_pt_of_lim f y (df y) (Hdf y Hy)). }
+  assert (forall y, 0 < y < x -> derivable_pt f y) as Pdf. {
+    intros y Hy; exact (Pdf' y (Rlt_le_rng Hy)). }
+  assert (forall y, 0 <= y <= x -> continuity_pt f y) as Cf. {
+    intros y Hy. exact (derivable_continuous_pt f y (Pdf' y Hy)). }
+  pose proof (MVT1 f 0 x Hx0 Pdf Cf) as [c [Hcx Hc]].
+  rewrite -> (proj2 (derive_pt_eq f c (df c) (Pdf c Hcx))) in Hc.
+  rewrite -> Hf0, Rminus_0_r, Rminus_0_r in Hc.
+  rewrite <- Hc, -> Rabs_mult. apply Rmult_le_compat_l.
+  exact (Rabs_pos x).
+  apply He. exact (Rlt_le_rng Hcx).
+  exact (Hdf c (Rlt_le_rng Hcx)). 
+Qed.
+
+Lemma MVT_bounds : forall f df e b, 
+  f 0 = 0 -> (forall y, - b <= y <= b -> derivable_pt_lim f y (df y)) ->
+    (forall y, -b <= y <= b -> Rabs (df y) <= e) -> 
+       (forall x, -b <= x <= b -> Rabs (f x) <= (Rabs x) * e). 
+Proof.
+  intros f df e b Hf0 Hdf He.
+  intros x Hx.
+  destruct (Rtotal_order 0 x) as [Hxgt0|[Hxeq0|Hxlt0]].
+  - apply (MVT_bounds_gt f df e x Hxgt0 Hf0).
+    intros y Hy; apply Hdf. lra.
+    intros y Hy; apply He. lra.
+  - rewrite <- Hxeq0, -> Hf0, Rabs_R0, Rmult_0_l. exact (Rle_refl 0).
+  - remember (-x) as nx. assert (0 < nx)%R as Hnxgt0 by lra.
+    set (g := fun x => f (-x));
+    set (dg := fun x => - df (-x)).
+    assert (f (-0) = 0) as Hfn0 by now rewrite -> Ropp_0.
+    assert (forall y, 0 <= y <= nx -> derivable_pt_lim g y (dg y)) as Hdg. {
+      intros y Hy. unfold g, dg. apply derivable_pt_lim_mirr_fwd.
+      rewrite -> Ropp_involutive. apply Hdf. lra.
+    }
+    assert (forall y, 0 <= y <= nx -> Rabs (dg y) <= e) as Hge. {
+      intros y Hy. unfold dg. rewrite -> Rabs_Ropp. apply He. lra. }
+    pose proof (MVT_bounds_gt g dg e nx Hnxgt0 Hfn0 Hdg Hge) as H.
+    unfold g in H; rewrite -> Heqnx in H. rewrite -> Ropp_involutive, Rabs_Ropp in H.
+    exact H.
+Qed.
+
 Close Scope R_scope.
+
+Module PM1.
+Section PolynomialModelUnivariateAntiderivative_section.
 
 Import RBasis.
 
@@ -260,16 +309,16 @@ Proof. reflexivity. Qed.
 
 
 Lemma FPantiderivative_error_correct : forall (p : Polynomial BsI FltF) (x : R), Rabs x <= 1 ->
-  Rdist (Pax_eval (FPantiderivative p) x) (RPeval (RPantiderivative (PinjR p)) x) <= F.injR (Pantiderivative_error p).
+  Rdist (P.ax_eval (FPantiderivative p) x) (RPeval (RPantiderivative (PinjR p)) x) <= F.injR (Pantiderivative_error p).
 Proof.
   intros p x Hx. induction p.
   - simpl. rewrite -> Rdist_eq. unfold F.null. rewrite -> F.ninjr_spec. now apply Rle_refl.
   - destruct a as (a,c). 
-    rewrite -> FPantiderivative_cons, Pax_eval_cons.
+    rewrite -> FPantiderivative_cons, P.ax_eval_cons.
     rewrite -> PinjR_cons. rewrite -> RPantiderivative_cons, RPeval_cons.
     rewrite -> Pantiderivative_error_cons.
     transitivity ( Rdist (F.injR (F.div_near c (F.of_N (N.succ a))) * phi (N.succ a) x) (F.injR c / NtoR (N.succ a) * phi (N.succ a) x)
-      + Rdist (Pax_eval (FPantiderivative p) x) (RPeval (RPantiderivative (PinjR p)) x) )%R.
+      + Rdist (P.ax_eval (FPantiderivative p) x) (RPeval (RPantiderivative (PinjR p)) x) )%R.
     2: transitivity ( (F.injR (div_err_up c (F.of_N (N.succ a)))) + (F.injR (Pantiderivative_error p)) )%R.
     -- apply Rdist_plus_compat.
     -- apply Rplus_le_compat.
@@ -290,90 +339,40 @@ Proof.
     -- apply Rge_le. now apply F.add_up_spec.
 Qed.
 
-Definition PMantiderivative_error t : F :=
+
+Local Definition antiderivative_error t : F :=
   F.add_up (t.(error)) (Pantiderivative_error t.(polynomial)).
 
-Definition PM1antiderivative (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
+Definition antiderivative (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
   {| polynomial := FPantiderivative t.(polynomial);
-     error := PMantiderivative_error t |}.
+     error := antiderivative_error t |}.
 
-Definition PMantiderivative (t : PolynomialModel BsI FltF) : PolynomialModel BsI FltF :=
-  {| polynomial := FPantiderivative t.(polynomial);
-     error := PMantiderivative_error t |}.
-
-Lemma Pax_eval_RP_eval_PinjR : forall p x, Pax_eval p x = RPeval (PinjR p) x.
+Lemma Pax_eval_RP_eval_PinjR : forall p x, P.ax_eval p x = RPeval (PinjR p) x.
 Proof.
   intros p x. induction p. 1: reflexivity.
-  rewrite -> Pax_eval_cons, PinjR_cons, RPeval_cons. now rewrite -> IHp.
+  rewrite -> P.ax_eval_cons, PinjR_cons, RPeval_cons. now rewrite -> IHp.
 Qed.
 
-Lemma MVT_bounds_gt : forall (f df : R -> R) e x (Hx0 : (0 < x)%R), 
-  f 0 = 0 -> (forall y, 0 <= y <= x -> derivable_pt_lim f y (df y)) ->
-    (forall y, 0 <= y <= x -> Rabs (df y) <= e) -> Rabs (f x) <= (Rabs x) * e. 
-Proof.
-  intros f df e x Hx0 Hf0 Hdf He.
-  assert (forall y, 0 <= y <= x -> derivable_pt f y) as Pdf'. {
-    intros y Hy. exact (derivable_pt_of_lim f y (df y) (Hdf y Hy)). }
-  assert (forall y, 0 < y < x -> derivable_pt f y) as Pdf. {
-    intros y Hy; exact (Pdf' y (Rlt_le_rng Hy)). }
-  assert (forall y, 0 <= y <= x -> continuity_pt f y) as Cf. {
-    intros y Hy. exact (derivable_continuous_pt f y (Pdf' y Hy)). }
-  pose proof (MVT1 f 0 x Hx0 Pdf Cf) as [c [Hcx Hc]].
-  rewrite -> (proj2 (derive_pt_eq f c (df c) (Pdf c Hcx))) in Hc.
-  rewrite -> Hf0, Rminus_0_r, Rminus_0_r in Hc.
-  rewrite <- Hc, -> Rabs_mult. apply Rmult_le_compat_l.
-  exact (Rabs_pos x).
-  apply He. exact (Rlt_le_rng Hcx).
-  exact (Hdf c (Rlt_le_rng Hcx)). 
-Qed.
-
-Lemma MVT_bounds : forall f df e b, 
-  f 0 = 0 -> (forall y, - b <= y <= b -> derivable_pt_lim f y (df y)) ->
-    (forall y, -b <= y <= b -> Rabs (df y) <= e) -> 
-       (forall x, -b <= x <= b -> Rabs (f x) <= (Rabs x) * e). 
-Proof.
-  intros f df e b Hf0 Hdf He.
-  intros x Hx.
-  destruct (Rtotal_order 0 x) as [Hxgt0|[Hxeq0|Hxlt0]].
-  - apply (MVT_bounds_gt f df e x Hxgt0 Hf0).
-    intros y Hy; apply Hdf. lra.
-    intros y Hy; apply He. lra.
-  - rewrite <- Hxeq0, -> Hf0, Rabs_R0, Rmult_0_l. exact (Rle_refl 0).
-  - remember (-x) as nx. assert (0 < nx)%R as Hnxgt0 by lra.
-    set (g := fun x => f (-x));
-    set (dg := fun x => - df (-x)).
-    assert (f (-0) = 0) as Hfn0 by now rewrite -> Ropp_0.
-    assert (forall y, 0 <= y <= nx -> derivable_pt_lim g y (dg y)) as Hdg. {
-      intros y Hy. unfold g, dg. apply derivable_pt_lim_mirr_fwd.
-      rewrite -> Ropp_involutive. apply Hdf. lra.
-    }
-    assert (forall y, 0 <= y <= nx -> Rabs (dg y) <= e) as Hge. {
-      intros y Hy. unfold dg. rewrite -> Rabs_Ropp. apply He. lra. }
-    pose proof (MVT_bounds_gt g dg e nx Hnxgt0 Hfn0 Hdg Hge) as H.
-    unfold g in H; rewrite -> Heqnx in H. rewrite -> Ropp_involutive, Rabs_Ropp in H.
-    exact H.
-Qed.
-
-Theorem PMantiderivative_correct : forall (t : PolynomialModel BsI FltF) (f df : R -> R),
+Theorem antiderivative_correct : forall (t : PolynomialModel BsI FltF) (f df : R -> R),
   f 0 = 0 -> (forall x, derivable_pt_lim f x (df x)) -> 
-    PMmodels D t df -> PMmodels D (PMantiderivative t) (f).
+    PM.models D t df -> PM.models D (antiderivative t) (f).
 Proof.
   intros t f df Hf0 Hdf Ht.
   set (dp := PinjR t.(polynomial)).
   set (p := RPantiderivative dp).
   assert (forall x, derivable_pt_lim (RPeval p) x (RPeval dp x)) as Hdp.
     now apply RPantiderivative_correct.
-  assert (forall (x : R), RPeval (PinjR t.(polynomial)) x = Pax_eval t.(polynomial) x) as Htp. {
+  assert (forall (x : R), RPeval (PinjR t.(polynomial)) x = P.ax_eval t.(polynomial) x) as Htp. {
     intro x. induction (t.(polynomial)).
     - reflexivity.
-    - rewrite -> PinjR_cons, RPeval_cons, Pax_eval_cons; simpl.
+    - rewrite -> PinjR_cons, RPeval_cons, P.ax_eval_cons; simpl.
       rewrite -> IHp0. reflexivity.
       now apply RPantiderivative_correct.
   }
-  unfold PMmodels, PMantiderivative; simpl.
-  unfold PMantiderivative_error.
+  unfold PM.models, antiderivative; simpl.
+  unfold antiderivative_error.
   intros x Hx.
-  transitivity ( Rdist (Pax_eval (FPantiderivative (polynomial t)) x) (RPeval p x) + (Rdist (RPeval p x) (f x)) )%R.
+  transitivity ( Rdist (P.ax_eval (FPantiderivative (polynomial t)) x) (RPeval p x) + (Rdist (RPeval p x) (f x)) )%R.
   apply Rdist_triang.
   transitivity (F.injR (Pantiderivative_error (polynomial t)) + F.injR (error t))%R.
   apply Rplus_le_compat.
@@ -382,9 +381,9 @@ Proof.
   set (g := RPeval p). set (dg := RPeval dp). set (e := F.injR (error t)).
   assert (forall x, x ∈ D -> Rdist (dg x) (df x) <= e) as Hfg. {
     clear x Hx; intros x Hx.
-    unfold PMmodels in Ht.
+    unfold PM.models in Ht.
     specialize (Ht x Hx).
-    replace (Pax_eval (polynomial t) x) with (dg x) in Ht.
+    replace (P.ax_eval (polynomial t) x) with (dg x) in Ht.
     exact Ht.
     unfold dg, dp.
     symmetry; now apply Pax_eval_RP_eval_PinjR.
@@ -413,4 +412,5 @@ Qed.
 
 Close Scope R_scope.
 
-End PolynomialModelUnivariateAntiderivative.
+End PolynomialModelUnivariateAntiderivative_section.
+End PM1.
